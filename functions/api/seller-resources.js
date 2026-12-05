@@ -77,8 +77,13 @@ export async function onRequest({ request, env }) {
   const supabase = configuredUrl(env.SUPABASE_URL);
   const site = configuredUrl(env.RESOURCE_SITE_URL);
   const { SUPABASE_SECRET_KEY: databaseKey, RESEND_API_KEY: resendKey, RESOURCE_FROM_EMAIL: from } = env;
+  const testEmail = env.RESOURCE_TEST_EMAIL?.trim().toLowerCase();
+  const sharedSender = /(?:^|<)[^<>\s@]+@resend\.dev>?$/i.test(from?.trim() ?? '');
   if (!supabase || !databaseKey?.startsWith('sb_secret_') || !resendKey || !from || !site) {
     return json({ error: 'Email signup is not available yet. You can read the guide below.' }, 503);
+  }
+  if ((sharedSender && !testEmail) || (testEmail && email !== testEmail)) {
+    return json({ error: 'Email signup is not available for this address. You can read the guide below.' }, 503);
   }
 
   const dbHeaders = { apikey: databaseKey, 'Content-Type': 'application/json' };

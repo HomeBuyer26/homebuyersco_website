@@ -76,3 +76,16 @@ test('returns truthful results for duplicate, pending, throttled and rejected re
   assert.equal((await submit()).status, 503);
   assert.equal(mock.mock.callCount(), 5);
 });
+
+test('the shared test sender allows only the configured inbox before contacting either provider', async (t) => {
+  const mock = t.mock.method(globalThis, 'fetch', async () =>
+    Response.json([{ signup_id: id, state: 'sent' }])
+  );
+  const testEnv = { ...env, RESOURCE_FROM_EMAIL: 'Home Buyers CO <onboarding@resend.dev>' };
+  assert.equal((await submit(valid, testEnv)).status, 503);
+  testEnv.RESOURCE_TEST_EMAIL = 'Seller@example.com ';
+  assert.equal((await submit({ ...valid, email: 'other@example.com' }, testEnv)).status, 503);
+  assert.equal(mock.mock.callCount(), 0);
+  assert.equal((await submit(valid, testEnv)).status, 200);
+  assert.equal(mock.mock.callCount(), 1);
+});

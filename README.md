@@ -41,7 +41,7 @@ The cash-offer contact page uses the existing published business phone and inbox
 The homepage offers a one-time email with links to the prep, property details and comparing-offers checklists. Visitors can also read the complete guide online. The signup records consent and delivery acceptance in Supabase. It does not enroll the visitor in a marketing sequence.
 
 1. Create or select the Home Buyers CO Supabase project and run [the signup SQL](supabase/seller-resource-signups.sql) in its SQL Editor. It grants access to the backend role only.
-2. In Resend, verify an approved sending domain and create a sending API key. Use a separate sending domain if the existing domain's DNS must stay untouched.
+2. In Resend, create an API key with **Sending access**. For a test with no DNS changes, use `onboarding@resend.dev` and the email address on the Resend account. To send to other addresses, verify a separate approved sending domain.
 3. In the Cloudflare Pages project, open **Settings → Variables and Secrets**. Add the values to the environment that serves the review link. The primary `pages.dev` project URL uses the Production environment.
 
 | Name | Type | Value |
@@ -49,10 +49,11 @@ The homepage offers a one-time email with links to the prep, property details an
 | `SUPABASE_URL` | Text | Supabase project URL |
 | `SUPABASE_SECRET_KEY` | Secret | Supabase backend key beginning with `sb_secret_` |
 | `RESEND_API_KEY` | Secret | Resend sending API key |
-| `RESOURCE_FROM_EMAIL` | Text | An address on the verified sender domain, optionally with the display name |
+| `RESOURCE_FROM_EMAIL` | Text | `Home Buyers CO <onboarding@resend.dev>` for a test, or an address on the verified sender domain |
 | `RESOURCE_SITE_URL` | Text | The assigned HTTPS `pages.dev` review URL |
+| `RESOURCE_TEST_EMAIL` | Secret | The inbox on the Resend account. Required when using the shared Resend sender. Set this with a verified sender to keep testing limited to one inbox. |
 
-Redeploy after adding the variables. Use a test inbox you control to verify inbox delivery, the `seller_resource_signups` row, and the guide links. A provider acceptance receipt can be checked in Supabase and Resend. Before configuration, the form offers the online guide as a fallback. Keep service keys out of GitHub and client code.
+Redeploy after adding the variables. Use a test inbox you control to verify inbox delivery, the `seller_resource_signups` row, and the guide links. A provider acceptance receipt can be checked in Supabase and Resend. The signup rejects addresses outside the test inbox before contacting either provider. When ready for general signups, switch to a verified sender, clear `RESOURCE_TEST_EMAIL` and redeploy. Keep service keys out of GitHub and client code.
 
 [Pages variables and secrets](https://developers.cloudflare.com/pages/configuration/build-configuration/#environment-variables) · [Supabase API keys](https://supabase.com/docs/guides/api/api-keys) · [Resend sender domains](https://resend.com/docs/dashboard/domains/introduction)
 
