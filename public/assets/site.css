@@ -360,11 +360,6 @@ details p { margin-top: .65rem; color: var(--muted); }
 .resource-fields .button:disabled { cursor: wait; opacity: .75; }
 .resource-panel p { font-size: .86rem; color: var(--muted); margin-top: .65rem; }
 .resource-trap { position: absolute; left: -10000px; width: 1px; height: 1px; overflow: hidden; }
-.resource-guide { max-width: 54rem; display: grid; gap: clamp(2rem, 5vw, 4rem); }
-.resource-guide nav { display: flex; gap: .6rem 1.15rem; flex-wrap: wrap; color: var(--blue); font-weight: 750; }
-.resource-guide section { border-top: 1px solid var(--line); padding-top: 1.3rem; }
-.resource-guide h2 { font-size: clamp(2.05rem, 4vw, 3rem); }
-.resource-guide li { padding: .3rem 0; color: var(--muted); line-height: 1.55; }
 .resource-link { padding-bottom: 2rem; }
 
 @media (max-width: 31rem) {

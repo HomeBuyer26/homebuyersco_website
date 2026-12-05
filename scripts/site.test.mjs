@@ -13,7 +13,7 @@ test('generated pages serve preserved routes, metadata and valid local links', a
   const routes = ['/', '/sell-your-home/', '/properties/', '/contact/', '/get-my-offer/', '/areas-we-serve/', '/texas/', '/alabama/', '/florida/', '/seller-resources/', '/photo-credits/'];
   for (const route of routes) {
     const html = await readFile('dist' + route + 'index.html', 'utf8');
-    assert.equal([...html.matchAll(/<h1>/g)].length, 1);
+    assert.equal([...html.matchAll(/<h1(?:\s[^>]+)?>/g)].length, 1);
     assert.ok(html.includes('href="https://homebuyersco.com' + (route === '/contact/' ? '/get-my-offer/' : route) + '"'));
     assert.ok(html.includes('property="og:image" content="https://homebuyersco.com/assets/share-homebuyersco.jpg"'));
     assert.match(html, /rel="icon" href="\/favicon\.ico\?v=[0-9a-f]{10}"/);
@@ -38,8 +38,9 @@ test('generated pages serve preserved routes, metadata and valid local links', a
   assert.ok(!home.includes('Pause background video'));
   assert.ok(home.includes('Not ready to sell yet?'));
   const guide = await readFile('dist/seller-resources/index.html', 'utf8');
-  for (const fragment of ['get-ready', 'property-details', 'compare-offers']) {
-    assert.ok(guide.includes('id="' + fragment + '"'));
+  assert.match(guide, /id="resource-signup"/);
+  for (const page of [home, guide]) {
+    assert.doesNotMatch(page, /Read the guide online|id="(?:get-ready|property-details|compare-offers)"/);
   }
   const showcase = await readFile('dist/properties/index.html', 'utf8');
   const inventory = JSON.parse(await readFile('content/properties.json', 'utf8'));

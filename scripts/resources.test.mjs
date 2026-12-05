@@ -44,7 +44,16 @@ test('registers consent, sends the requested guide, then stores the delivery rec
     if (target === 'https://api.resend.com/emails') {
       assert.equal(options.headers['Idempotency-Key'], 'seller-guide/' + id);
       assert.deepEqual(body.to, ['seller@example.com']);
-      assert.match(body.text, /https:\/\/review\.example\.com\/seller-resources\/#compare-offers/);
+      assert.equal(body.reply_to, 'info@homebuyersco.com');
+      for (const content of [body.text, body.html]) {
+        assert.match(content, /Start with your timeline/);
+        assert.match(content, /Keep your latest tax bill/);
+        assert.match(content, /Talk through your options/);
+        assert.match(content, /https:\/\/review\.example\.com\/get-my-offer\//);
+        assert.doesNotMatch(content, /\/seller-resources\//);
+      }
+      assert.match(body.html, /role="presentation"/);
+      assert.match(body.html, /https:\/\/review\.example\.com\/apple-touch-icon\.png/);
       return Response.json({ id: 'message-id' });
     }
     assert.ok(target.endsWith('/seller_resource_signups?id=eq.' + id));

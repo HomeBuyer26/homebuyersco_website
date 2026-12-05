@@ -38,7 +38,7 @@ The cash-offer contact page uses the existing published business phone and inbox
 
 ## Seller prep guide email signup
 
-The homepage offers a one-time email with links to the prep, property details and comparing-offers checklists. Visitors can also read the complete guide online. The signup records consent and delivery acceptance in Supabase. It does not enroll the visitor in a marketing sequence.
+The homepage and `/seller-resources/` offer a one-time email with the full seller prep guide in a branded HTML layout and a plain-text version. The website shows a signup form and delivers the checklist through email. The signup records consent and delivery acceptance in Supabase. It does not enroll the visitor in a marketing sequence.
 
 1. Create or select the Home Buyers CO Supabase project and run [the signup SQL](supabase/seller-resource-signups.sql) in its SQL Editor. It grants access to the backend role only.
 2. In Resend, create an API key with **Sending access**. For a test with no DNS changes, use `onboarding@resend.dev` and the email address on the Resend account. To send to other addresses, verify a separate approved sending domain.

@@ -95,13 +95,13 @@ if (resources) {
       });
       const result = await response.json();
       if (response.ok && result.status === 'ready') {
-        status.textContent = 'Check your inbox for the guide. You can also read it below.';
+        status.textContent = 'Check your inbox for the Home Buyers CO seller prep guide.';
         resources.reset();
       } else {
-        status.textContent = result.error || 'Email signup is unavailable. You can read the guide below.';
+        status.textContent = result.error || 'Email signup is unavailable. Please try again later.';
       }
     } catch {
-      status.textContent = 'Email signup is unavailable. You can read the guide below.';
+      status.textContent = 'Email signup is unavailable. Please try again later.';
     } finally {
       submit.disabled = false;
     }

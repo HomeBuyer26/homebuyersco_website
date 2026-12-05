@@ -132,41 +132,8 @@ const pages = {
   },
   '/seller-resources/': {
     title: 'Seller Prep Guide | Home Buyers CO',
-    description: 'A simple checklist for preparing to sell a house, gathering property details and comparing cash offers.',
-    body: `
-      ${pageIntro('Seller prep guide', 'Get ready to sell on your timeline.', 'Start with what you already know about the house. Use these checklists to decide what to gather and what to ask.')}
-      <div class="section shell resource-guide">
-        <nav aria-label="In this guide">
-          <a href="#get-ready">Get ready to sell</a><a href="#property-details">Gather property details</a><a href="#compare-offers">Compare cash offers</a>
-        </nav>
-        <section id="get-ready"><h2>Get ready to sell.</h2>
-          <ul>
-            <li>Write down when you’d ideally move, when you could hand over the keys, and what you still need to sort out.</li>
-            <li>Find your recent property tax bill, mortgage statement if applicable, and any HOA information or lease agreements.</li>
-            <li>Make a short list of known repairs and recent improvements. Take current photos so you can describe the condition clearly.</li>
-            <li>Before paying for major work, ask prospective buyers how the current condition affects their offer.</li>
-            <li>Identify any co-owners and anyone who may need to be involved in the decision.</li>
-          </ul>
-        </section>
-        <section id="property-details"><h2>Gather the property details.</h2>
-          <ul>
-            <li>Start with the address, property type, number of bedrooms and bathrooms, and whether it’s vacant or occupied.</li>
-            <li>Note the approximate age of the roof, heating and cooling, and other major systems, if you know it.</li>
-            <li>Include issues a buyer will need to see, such as leaks, unfinished work or damage.</li>
-            <li>Keep mortgage account numbers and other private documents out of an initial inquiry.</li>
-          </ul>
-        </section>
-        <section id="compare-offers"><h2>Compare cash offers.</h2>
-          <ul>
-            <li>Ask for the price and terms in writing. Ask who pays which closing costs and what could change the price.</li>
-            <li>Ask who will buy the property, who handles closing and what inspections or other conditions apply.</li>
-            <li>Compare your estimated proceeds after costs, along with the time each option gives you to move.</li>
-            <li>Ask whether the buyer can transfer the contract and what happens if either side needs to cancel.</li>
-          </ul>
-        </section>
-      </div>
-      ${contactBand()}
-    `
+    description: 'Get the Home Buyers CO seller prep guide in your inbox.',
+    body: resourceSignup(true)
   },
   '/contact/': {
     title: 'Request a Cash Offer | Contact Home Buyers CO',
@@ -208,11 +175,12 @@ for (const { state, path, places } of serviceAreas) {
   };
 }
 
-function resourceSignup() {
+function resourceSignup(standalone = false) {
+  const heading = standalone ? 'h1' : 'h2';
   return `<section class="section resource-signup" id="seller-resources" aria-labelledby="resource-title">
     <div class="shell resource-layout">
-      <div><p class="eyebrow">Free seller prep guide</p><h2 id="resource-title">Not ready to sell yet?</h2>
-        <p class="lede">Get a checklist for what to gather, what to fix or leave as-is, and what to ask before you accept an offer.</p>
+      <div><p class="eyebrow">Free seller prep guide</p><${heading} id="resource-title">${standalone ? 'Get the seller prep guide.' : 'Not ready to sell yet?'}</${heading}>
+        <p class="lede">Get a checklist in your inbox for what to gather, what to fix or leave as-is, and what to ask before you accept an offer.</p>
       </div>
       <div class="resource-panel">
         <form id="resource-signup" aria-describedby="resource-consent" hidden>
@@ -225,7 +193,6 @@ function resourceSignup() {
           <p id="resource-consent">By signing up, you’re asking Home Buyers CO to email you this guide one time.</p>
           <p class="form-status" role="status"></p>
         </form>
-        <a class="text-link" href="/seller-resources/">Read the guide online ${arrow}</a>
       </div>
     </div>
   </section>`;
