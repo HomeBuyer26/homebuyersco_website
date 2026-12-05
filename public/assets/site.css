@@ -44,7 +44,7 @@ p { line-height: 1.6; }
 .page-intro .lede, .contact-copy .lede { margin-top: 1.45rem; }
 .actions { display: flex; align-items: center; flex-wrap: wrap; gap: .65rem 1.15rem; margin-top: 1.85rem; }
 .button { display: inline-flex; align-items: center; justify-content: space-between; gap: 1.1rem; padding: .86rem 1.15rem; min-height: 3.15rem; width: fit-content; border: 0; border-radius: .32rem; background: var(--blue); color: white; text-decoration: none; font-weight: 700; font-size: .92rem; cursor: pointer; transition: background-color .18s; }
-.button:hover { background: var(--blue-hover); }
+.button:hover { background-color: var(--blue-hover); }
 .action-arrow { display: block; width: 1.05em; height: 1.05em; flex: 0 0 auto; }
 .button.light { background: white; color: var(--navy); }
 .button.light:hover { background: var(--ice); }
@@ -149,12 +149,12 @@ details p { margin-top: .65rem; color: var(--muted); }
   gap: .65rem;
   min-height: 2.75rem;
   padding: .55rem 1rem;
-  border: 1px solid #b8d6f8;
+  border: 0;
   border-radius: 2rem;
   background: linear-gradient(120deg, #d9eaff 2%, #a9cbf5 52%, #e6efff 94%);
   background-size: 195% 100%;
   color: #122c4b;
-  box-shadow: 0 1px 0 #f4f8ffba inset;
+  box-shadow: 0 .2rem .7rem #08142130;
   text-decoration: none;
   font-size: .83rem;
   font-weight: 700;
@@ -162,8 +162,7 @@ details p { margin-top: .65rem; color: var(--muted); }
 }
 .header-action:is(:hover, :focus-visible, :active, [aria-current]) {
   background-position: 100% center;
-  border-color: #e1f1ff;
-  box-shadow: 0 1px 0 #f4f8ffcd inset, 0 0 1rem #87b5ff36;
+  box-shadow: 0 0 1rem #87b5ff36;
 }
 .header :focus-visible, .hero :focus-visible, .showcase-feature :focus-visible, .about-chris :focus-visible { outline-color: #a7d9ff; }
 
@@ -187,12 +186,18 @@ details p { margin-top: .65rem; color: var(--muted); }
   color: #10213c;
   background: linear-gradient(112deg, #f4f9ff, #daeaff 46%, #b9d6fb);
   background-size: 175% 100%;
-  box-shadow: inset 0 1px 0 #fff, 0 .35rem 1.5rem #0715255e;
+  box-shadow: 0 .35rem 1.5rem #0715255e;
   padding-inline: 1.28rem 1.13rem;
   font-size: .99rem;
 }
 .hero-cta .action-arrow { width: 1.22rem; height: 1.22rem; }
-.hero-cta:is(:hover, :focus-visible) { background-position: 100% center; box-shadow: inset 0 1px 0 white, 0 .5rem 1.7rem #91bbff4d; }
+.hero-cta:is(:hover, :focus-visible) {
+  background-color: #cbe0f9;
+  background-image: linear-gradient(112deg, #e0edfc, #cbe0fa 60%, #b9d6fb);
+  background-position: 100% center;
+  color: #10213c;
+  box-shadow: 0 .5rem 1.55rem #0715256b;
+}
 .hero-jump { position: absolute; bottom: 1.2rem; left: 0; display: inline-flex; align-items: center; gap: .65rem; min-height: 2.75rem; color: white; font-size: .83rem; font-weight: 700; text-decoration: none; }
 .hero-jump .action-arrow { transform: rotate(90deg); }
 
@@ -239,8 +244,38 @@ details p { margin-top: .65rem; color: var(--muted); }
 .condition-heading { max-width: 55rem; }
 .condition-heading h2 { max-width: 21ch; font-size: clamp(2.8rem, 6vw, 5.8rem); }
 .condition-heading .lede { margin-top: 1.15rem; }
-.condition-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 clamp(1.5rem, 6vw, 5.5rem); margin-block: clamp(1.8rem, 4vw, 3.25rem) 1.6rem; }
-.condition-list > div { border-top: 1px solid #9fb4cd; padding-block: 1.2rem 1.4rem; }
+.condition-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem clamp(.85rem, 2vw, 1.65rem); margin-block: clamp(1.8rem, 4vw, 3.25rem) 1.6rem; }
+.condition-list > div {
+  --condition-accent: #4e79b2;
+  --condition-tint: #edf5ff;
+  position: relative;
+  overflow: hidden;
+  border: 1px solid #bccde0;
+  border-radius: .65rem;
+  background-color: #ffffff71;
+  padding: clamp(1.05rem, 2.4vw, 1.65rem);
+}
+.condition-list > :nth-child(2) { --condition-accent: #536aa5; --condition-tint: #eeeefa; }
+.condition-list > :nth-child(3) { --condition-accent: #387c90; --condition-tint: #ebf7fb; }
+.condition-list > :nth-child(4) { --condition-accent: #557da8; --condition-tint: #edf3fa; }
+.condition-list > div::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 3px;
+  background: var(--condition-accent);
+  opacity: .65;
+  transform: scaleY(.34);
+  transform-origin: center;
+}
+@media (hover: hover) {
+  .condition-list > div:hover {
+    border-color: var(--condition-accent);
+    background-color: var(--condition-tint);
+    box-shadow: 0 .65rem 1.75rem #153c6717;
+  }
+  .condition-list > div:hover::before { opacity: 1; transform: scaleY(1); }
+}
 .condition-list dt { color: #132f52; font: 600 clamp(1.3rem, 2vw, 1.8rem)/1.15 Georgia, serif; }
 .condition-list dd { margin: .5rem 0 0; max-width: 35ch; color: var(--muted); line-height: 1.55; }
 .condition-cta { border-radius: 2rem; background: #214d83; }
@@ -402,6 +437,8 @@ details p { margin-top: .65rem; color: var(--muted); }
     .example-card:hover img { transform: scale(1.035); }
   }
   .comparison[data-active] [data-shot] { transition: opacity .82s ease-in-out; }
+  .condition-list > div { transition: border-color .3s ease, background-color .3s ease, box-shadow .35s ease; }
+  .condition-list > div::before { transition: transform .32s ease-out, opacity .32s ease-out; }
   @supports (animation-timeline: view()) {
     .about-chris > img { animation: photo-drift linear both; animation-timeline: view(); animation-range: entry 0% exit 100%; }
     .seller-process::before, .resource-signup::before { animation: pattern-drift linear both; animation-timeline: view(); animation-range: entry 0% cover 82%; }
