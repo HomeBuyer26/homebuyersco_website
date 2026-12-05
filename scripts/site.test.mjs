@@ -1,0 +1,66 @@
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { statSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { test } from 'node:test';
+import { runInNewContext } from 'node:vm';
+
+execFileSync(process.execPath, ['scripts/build.mjs']);
+
+test('generated pages serve preserved routes, metadata and valid local links', async () => {
+  const routes = ['/', '/sell-your-home/', '/properties/', '/contact/'];
+  for (const route of routes) {
+    const html = await readFile('dist' + route + 'index.html', 'utf8');
+    assert.equal([...html.matchAll(/<h1>/g)].length, 1);
+    assert.ok(html.includes('href="https://homebuyersco.com' + route + '"'));
+    assert.ok(html.includes('tel:+18559360175'));
+    assert.ok(html.includes('mailto:info@homebuyersco.com'));
+    for (const [, url] of html.matchAll(/(?:href|src)="(\/[^"]*)"/g)) {
+      const [path, fragment] = url.split('#');
+      const target = 'dist' + (path.endsWith('/') ? path + 'index.html' : path);
+      assert.ok(statSync(target).isFile(), target);
+      if (fragment) assert.ok((await readFile(target, 'utf8')).includes('id="' + fragment + '"'));
+    }
+  }
+  const home = await readFile('dist/index.html', 'utf8');
+  assert.ok(home.includes('AI-generated illustration'));
+  const showcase = await readFile('dist/properties/index.html', 'utf8');
+  const inventory = JSON.parse(await readFile('content/properties.json', 'utf8'));
+  if (!inventory.length) {
+    assert.ok(showcase.includes('noindex,follow'));
+    assert.ok(!(await readFile('dist/sitemap.xml', 'utf8')).includes('/properties/'));
+  }
+});
+
+test('inquiry creates an encoded email draft without sending or clearing fields', async () => {
+  const source = await readFile('public/assets/site.js', 'utf8');
+  const status = {};
+  const values = new Map([
+    ['name', '   '], ['address', '12 Oak & Pine Road'], ['phone', ''],
+    ['type', 'Vacant land'], ['details', 'Hope to sell this spring.']
+  ]);
+  const window = { location: {} };
+  const form = {
+    hidden: true, addEventListener(_event, callback) { this.submit = callback; },
+    querySelector() { return status; },
+    elements: { namedItem() { return { focus() {} }; } }
+  };
+  const email = { getAttribute: () => 'mailto:info@homebuyersco.com' };
+  runInNewContext(source, {
+    window, document: { querySelector: (selector) => selector === '#property-email' ? form : email },
+    FormData: function () { return values; }
+  });
+  assert.equal(form.hidden, false);
+  form.submit({ preventDefault() {} });
+  assert.equal(window.location.href, undefined);
+  values.set('name', 'Taylor Example');
+  let prevented = false;
+  form.submit({ preventDefault() { prevented = true; } });
+  assert.equal(prevented, true);
+  const draft = new URL(window.location.href);
+  assert.equal(draft.protocol, 'mailto:');
+  assert.equal(draft.pathname, 'info@homebuyersco.com');
+  assert.match(draft.searchParams.get('body'), /12 Oak & Pine Road/);
+  assert.equal(values.get('name'), 'Taylor Example');
+  assert.match(status.textContent, /Review and send/);
+});
