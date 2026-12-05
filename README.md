@@ -61,6 +61,8 @@ Redeploy after adding the variables. Use a test inbox you control to verify inbo
 
 Add approved local photos under `public/assets/` and list each property in `content/properties.json`. Required fields are `title`, `location`, `description`, `image` (for example `/assets/property-name.webp`), `alt`, `source`, and `verification`. Use only public source URLs or non-sensitive source references. Keep addresses and seller information private unless approved for publication. Record who confirmed that Chris purchased the property in a private source record and use only a non-sensitive reference in this public repository.
 
+The showcase renders the three illustrative entries in `content/showcase-examples.json` until a verified purchase is added. Each photo’s photographer and source are recorded with the example and linked from the site’s Photo credits page.
+
 ## Source audit
 
 | Source | Recovered | Status |

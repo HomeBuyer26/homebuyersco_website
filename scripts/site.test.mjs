@@ -10,7 +10,7 @@ execFileSync(process.execPath, ['scripts/build.mjs'], {
 });
 
 test('generated pages serve preserved routes, metadata and valid local links', async () => {
-  const routes = ['/', '/sell-your-home/', '/properties/', '/contact/', '/seller-resources/'];
+  const routes = ['/', '/sell-your-home/', '/properties/', '/contact/', '/seller-resources/', '/photo-credits/'];
   for (const route of routes) {
     const html = await readFile('dist' + route + 'index.html', 'utf8');
     assert.equal([...html.matchAll(/<h1>/g)].length, 1);
@@ -30,6 +30,8 @@ test('generated pages serve preserved routes, metadata and valid local links', a
   assert.ok(home.includes('data-shot="before"'));
   assert.ok(home.includes('data-shot="after"'));
   assert.ok(home.includes('class="comparison-next"'));
+  assert.ok(home.includes('id="conditions-title"'));
+  assert.ok(!home.includes('<figcaption>'));
   assert.ok(!home.includes('Pause background video'));
   assert.ok(home.includes('Not ready to sell yet?'));
   const guide = await readFile('dist/seller-resources/index.html', 'utf8');
@@ -40,8 +42,13 @@ test('generated pages serve preserved routes, metadata and valid local links', a
   const inventory = JSON.parse(await readFile('content/properties.json', 'utf8'));
   if (!inventory.length) {
     assert.ok(showcase.includes('noindex,follow'));
+    assert.equal([...showcase.matchAll(/class="example-card"/g)].length, 3);
+    assert.ok(showcase.includes('sample listings'));
     assert.ok(!(await readFile('dist/sitemap.xml', 'utf8')).includes('/properties/'));
   }
+  const credits = await readFile('dist/photo-credits/index.html', 'utf8');
+  assert.ok(credits.includes('Michael E. Arth'));
+  assert.ok(credits.includes('CC BY-SA 4.0'));
 });
 
 test('review builds add search indexing directives', async () => {

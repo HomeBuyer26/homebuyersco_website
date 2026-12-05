@@ -9,14 +9,15 @@ const email = 'info@homebuyersco.com';
 const mail = 'mailto:' + email;
 const reviewNoIndex = process.env.REVIEW_NOINDEX === '1';
 const properties = JSON.parse(await readFile('content/properties.json', 'utf8'));
+const examples = JSON.parse(await readFile('content/showcase-examples.json', 'utf8'));
 const escape = (value) => String(value).replace(/[&<>"']/g, (c) => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
 })[c]);
 const brand = `<a class="brand" href="/" aria-label="${business} home">
-  <svg class="brand-mark" aria-hidden="true" viewBox="0 0 56 56" fill="none">
-    <path class="brand-frame" d="M28 3 51 16v24L28 53 5 40V16L28 3Z" stroke="currentColor"/>
-    <path class="brand-eave" d="m12 28 16-13 16 13M17 24.5V20l11-9 11 9v4.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-    <path d="M19 29v11m18-11v11M19 34.5h18M25 40v-7m6 7v-7" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+  <svg class="brand-mark" aria-hidden="true" viewBox="0 0 60 52" fill="none">
+    <path class="brand-eave" d="M7 23 30 6l23 17M14 23v-4M46 23v-4" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M6 34h48M6 42h48" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+    <path class="brand-pickets" d="m12 28 2.7-3.4 2.7 3.4v17H12V28Zm10.6 0 2.7-3.4 2.7 3.4v17h-5.4V28Zm10.6 0 2.7-3.4 2.7 3.4v17h-5.4V28Zm10.6 0 2.7-3.4 2.7 3.4v17h-5.4V28Z" fill="currentColor"/>
   </svg>
   <span>Home Buyers <span class="brand-co">Co.</span></span>
 </a>`;
@@ -46,12 +47,12 @@ const pages = {
         <div class="shell">
           <div class="section-heading"><p class="eyebrow">How it works</p><h2>Start with the address.</h2></div>
           ${steps()}
-          <p id="property-types" class="process-types"><strong>What Chris considers</strong> Houses that need work, inherited homes, rentals, and vacant land.</p>
         </div>
       </section>
+      ${conditions()}
       <section class="section showcase-feature" id="showcase">
         <div class="shell">
-          <div class="showcase-copy"><p class="eyebrow">Before &amp; after</p><h2>See what a property can become.</h2></div>
+          <div class="showcase-copy"><p class="eyebrow">Before &amp; after example</p><h2>See what a property can become.</h2></div>
           ${renovation()}
         </div>
       </section>
@@ -90,14 +91,28 @@ const pages = {
     title: 'Property Showcase | Home Buyers CO',
     description: 'Explore the Home Buyers CO property showcase and learn about the types of properties Chris considers.',
     robots: properties.length ? '' : 'noindex,follow',
+    body: properties.length
+      ? `${pageIntro('Property showcase', 'Properties Chris has bought.', 'See past purchases by Home Buyers CO.')}
+        <section class="section shell" aria-label="Past purchases"><div class="property-grid">${properties.map(propertyCard).join('')}</div></section>${contactBand()}`
+      : `<section class="page-intro showcase-intro"><div class="shell"><p class="eyebrow">Property showcase</p>
+          <h1>See the possibilities.</h1><p class="lede">Three sample listings with illustrative photos show how we’ll present Chris’s future property stories.</p>
+        </div></section>
+        <section class="section shell example-showcase" aria-label="Example listings"><div class="example-grid">${examples.map(exampleCard).join('')}</div></section>
+        ${contactBand()}`
+  },
+  '/photo-credits/': {
+    title: 'Photo Credits | Home Buyers CO',
+    description: 'Image credits and licenses for Home Buyers CO.',
+    robots: 'noindex,follow',
     body: `
-      ${pageIntro('Property showcase', 'Properties Chris has bought.', 'See the kinds of properties Home Buyers CO considers, from single-family homes to rentals and vacant land.')}
-      <section class="section shell" aria-label="Past purchases">
-        ${properties.length ? `<div class="property-grid">${properties.map(propertyCard).join('')}</div>` : `
-        <div class="empty-showcase"><h2>Purchase stories are coming.</h2><p>Check back for photos and details of past purchases.</p><a class="text-link" href="/#property-types">See what we buy ${arrow}</a></div>`}
-      </section>
-      ${contactBand()}
-    `
+      ${pageIntro('Home Buyers CO', 'Photo credits.', 'Sources and licenses for the preview photography.')}
+      <div class="section shell credit-list">
+        <h2>Before and after photographs</h2>
+        <p>The comparison uses photographs by <a href="https://commons.wikimedia.org/wiki/File:El_Cielito_Springs,_Santa_Barbara_by_Michael_E._Arth_-_Before_%26_After.jpg">Michael E. Arth</a>, cropped into two images and shared under <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>.</p>
+        <h2>Example listings</h2>
+        <ul>${examples.map((item) => `<li><a href="${escape(item.source)}">${escape(item.type)} photo by ${escape(item.photographer)}</a></li>`).join('')}</ul>
+        <p>The example listing photos are used under the <a href="https://www.pexels.com/license/">Pexels license</a>.</p>
+      </div>`
   },
   '/seller-resources/': {
     title: 'Seller Prep Guide | Home Buyers CO',
@@ -195,8 +210,38 @@ function renovation() {
       <div data-shot="after"><img src="/assets/renovation-after.jpg" alt="After renovation, a natural-style pool and stone landscaping below the same porch" loading="lazy"><span class="shot-label">After</span></div>
       <button class="comparison-next" type="button" aria-label="Show after photo" hidden><svg aria-hidden="true" viewBox="0 0 24 24" fill="none"><path d="m9 5 7 7-7 7" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"/></svg></button>
     </div>
-    <figcaption>El Cielito Springs, Santa Barbara. Example by <a href="https://commons.wikimedia.org/wiki/File:El_Cielito_Springs,_Santa_Barbara_by_Michael_E._Arth_-_Before_%26_After.jpg">Michael E. Arth</a>, cropped. <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>.</figcaption>
   </figure>`;
+}
+
+function conditions() {
+  return `<section class="section condition-section" id="property-types" aria-labelledby="conditions-title">
+    <div class="shell">
+      <div class="condition-heading">
+        <p class="eyebrow">What we buy</p>
+        <h2 id="conditions-title">We look at houses<br class="wide-break"> as they are.</h2>
+        <p class="lede">Chris considers homes in nearly any condition. You can start with what you know about the house and any work it needs.</p>
+      </div>
+      <dl class="condition-list">
+        <div><dt>Move-in ready or dated</dt><dd>Well-kept homes, older interiors, and houses due for cosmetic updates.</dd></div>
+        <div><dt>Minor fixes or major repairs</dt><dd>From worn flooring to roof problems, unfinished renovations, or water and fire damage.</dd></div>
+        <div><dt>Vacant, inherited, or occupied</dt><dd>Empty houses, properties you’ve inherited, and rentals with tenants in place.</dd></div>
+        <div><dt>Condos, townhomes, and land</dt><dd>Chris also considers multi-unit properties, vacant lots, and other residential parcels.</dd></div>
+      </dl>
+      ${button('/contact/', 'Tell us about your property', 'condition-cta')}
+    </div>
+  </section>`;
+}
+
+function exampleCard(example) {
+  return `<article class="example-card">
+    <div class="example-visual"><img src="${escape(example.image)}" alt="${escape(example.alt)}" width="900" height="630" loading="lazy"></div>
+    <div class="example-body">
+      <p class="eyebrow">${escape(example.type)}</p>
+      <h2>${escape(example.title)}</h2>
+      <p>${escape(example.description)}</p>
+      <details class="example-details"><summary>View example details</summary><p>${escape(example.details)}</p></details>
+    </div>
+  </article>`;
 }
 
 function steps() {
@@ -261,7 +306,7 @@ function layout(path, page) {
   <main id="main">${page.body}</main>
   <footer class="footer"><div class="shell footer-inner">${brand}
     <div><a href="${call}">${phone}</a><a href="${mail}">${email}</a></div>
-    <div><a href="/sell-your-home/">Sell your home</a><a href="/properties/">Property showcase</a></div>
+    <div><a href="/sell-your-home/">Sell your home</a><a href="/properties/">Property showcase</a><a class="photo-credits" href="/photo-credits/">Photo credits</a></div>
   </div></footer>
 </body>
 </html>`;
@@ -284,7 +329,7 @@ export default {
 };
 `);
 }
-for (const property of properties) await readFile(join('dist', property.image));
+for (const property of [...properties, ...examples]) await readFile(join('dist', property.image));
 for (const [path, page] of Object.entries(pages)) {
   const directory = join('dist', path);
   await mkdir(directory, { recursive: true });
