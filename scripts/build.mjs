@@ -122,12 +122,26 @@ const pages = {
     description: 'Image credits and licenses for Home Buyers CO.',
     robots: 'noindex,follow',
     body: `
-      ${pageIntro('Home Buyers CO', 'Photo credits.', 'Sources for the photography and video on this site.')}
+      ${pageIntro('Home Buyers CO', 'Photo credits.', 'Purchase gallery photography courtesy of Chris Beckman.')}
       <div class="section shell credit-list">
         <h2>Purchase gallery</h2>
         <p>Home Buyers CO originally published these photos in its “Some Houses We Have Bought” gallery.</p>
-        <h2>Homepage footage</h2>
-        <p>The video and its still are by <a href="https://www.pexels.com/video/a-footage-of-a-beautiful-house-5072388/">Curtis Adams</a> and are used under the <a href="https://www.pexels.com/license/">Pexels license</a>.</p>
+      </div>`
+  },
+  '/privacy-policy/': {
+    title: 'Website Privacy Policy | Home Buyers CO',
+    description: 'How Home Buyers CO uses information when you request the seller guide, contact us, or visit this website.',
+    body: `
+      ${pageIntro('Home Buyers CO', 'Website privacy policy.', 'How we handle information you share when you use this website.')}
+      <div class="section shell credit-list">
+        <h2>Seller guide requests</h2>
+        <p>When you request the guide, we use your email address to send the guide and its download link. We record the signup, when it was made, and whether our email provider accepted delivery. The signup is for this one email.</p>
+        <h2>Property inquiries</h2>
+        <p>The offer form prepares a draft in your email app. If you choose to send it, we receive the information you include, which may be your contact details, property address, property type, or notes about the property. We use it to respond to your inquiry and discuss the property. Please leave account numbers and identity documents out of your first message.</p>
+        <h2>Website and email providers</h2>
+        <p>Cloudflare hosts the site and processes technical request information. The signup uses request information to limit repeated submissions. Supabase stores signup and delivery records, and Resend sends the guide email.</p>
+        <h2>Questions about your information</h2>
+        <p>Email <a href="${mail}">${email}</a> to ask about information you shared through this site or request a correction or deletion.</p>
       </div>`
   },
   '/seller-resources/': {
@@ -190,7 +204,7 @@ function resourceSignup(standalone = false) {
             <button class="button" type="submit">Email me the guide ${arrow}</button>
           </div>
           <div class="resource-trap" aria-hidden="true"><label>Leave this blank<input name="website" tabindex="-1" autocomplete="off"></label></div>
-          <p id="resource-consent">By signing up, you’re asking Home Buyers CO to email you this guide one time.</p>
+          <p id="resource-consent">By signing up, you’re asking Home Buyers CO to email you this guide one time. <a href="/privacy-policy/">Privacy policy</a></p>
           <p class="form-status" role="status"></p>
         </form>
       </div>
@@ -289,7 +303,7 @@ function layout(path, page) {
   <main id="main">${page.body}</main>
   <footer class="footer"><div class="shell footer-inner">${brand}
     <div><a href="${call}">${phone}</a><a href="${mail}">${email}</a></div>
-    <div><a href="/sell-your-home/">Sell your home</a><a href="/properties/">Property showcase</a><a href="/areas-we-serve/">Areas we serve</a><a class="photo-credits" href="/photo-credits/">Photo credits</a></div>
+    <div><a href="/sell-your-home/">Sell your home</a><a href="/properties/">Property showcase</a><a href="/areas-we-serve/">Areas we serve</a><a href="/privacy-policy/">Privacy policy</a><a class="photo-credits" href="/photo-credits/">Photo credits</a></div>
   </div></footer>
 </body>
 </html>`;
@@ -299,19 +313,31 @@ await rm('dist', { recursive: true, force: true });
 await mkdir('dist', { recursive: true });
 await cp('public', 'dist', { recursive: true });
 if (reviewNoIndex) await appendFile('dist/_headers', '  X-Robots-Tag: noindex, nofollow\n');
-if (process.env.REVIEW_DIRECT_UPLOAD === '1') {
-  const handler = await readFile('functions/api/seller-resources.js', 'utf8');
-  await writeFile('dist/_worker.js', handler + `
+const handler = await readFile('functions/api/seller-resources.js', 'utf8');
+const guidePdf = await readFile('content/home-buyers-co-seller-prep-guide.pdf', 'base64');
+await writeFile('dist/_worker.js', handler + `
+const guidePdf = ${JSON.stringify(guidePdf)};
 export default {
-  fetch(request, env) {
-    if (new URL(request.url).pathname === '/api/seller-resources') {
+  async fetch(request, env) {
+    const url = new URL(request.url);
+    if (url.hostname === 'www.homebuyersco.com') {
+      url.hostname = 'homebuyersco.com';
+      return Response.redirect(url, 308);
+    }
+    if (url.pathname === '/api/seller-resources') {
       return onRequest({ request, env });
     }
-    return env.ASSETS.fetch(request);
+    if (url.pathname === downloadPath) {
+      return downloadGuide({ request, env }, guidePdf);
+    }
+    const response = await env.ASSETS.fetch(request);
+    if (!url.hostname.endsWith('.pages.dev')) return response;
+    const headers = new Headers(response.headers);
+    headers.set('X-Robots-Tag', 'noindex, nofollow');
+    return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
   }
 };
 `);
-}
 for (const property of properties) await readFile(join('dist', property.image));
 for (const [path, page] of Object.entries(pages)) {
   const directory = join('dist', path);

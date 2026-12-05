@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { onRequest } from '../functions/api/seller-resources.js';
+import { downloadGuide, onRequest } from '../functions/api/seller-resources.js';
 
 const url = 'https://review.example.com/api/seller-resources';
 const valid = { email: ' Seller@example.com ', consent: true };
@@ -32,6 +32,7 @@ test('validates requests and reports missing configuration without making provid
 });
 
 test('registers consent, sends the requested guide, then stores the delivery receipt', async (t) => {
+  let download;
   const mock = t.mock.method(globalThis, 'fetch', async (target, options) => {
     const body = JSON.parse(options.body);
     if (target.endsWith('/rpc/register_seller_resource_signup')) {
@@ -48,12 +49,15 @@ test('registers consent, sends the requested guide, then stores the delivery rec
       for (const content of [body.text, body.html]) {
         assert.match(content, /Start with your timeline/);
         assert.match(content, /Keep your latest tax bill/);
-        assert.match(content, /Talk through your options/);
+        assert.match(content, /Talk through your options/i);
         assert.match(content, /https:\/\/review\.example\.com\/get-my-offer\//);
         assert.doesNotMatch(content, /\/seller-resources\//);
       }
       assert.match(body.html, /role="presentation"/);
       assert.match(body.html, /https:\/\/review\.example\.com\/apple-touch-icon\.png/);
+      assert.match(body.html, /Download the full PDF checklist/);
+      download = body.html.match(/href="(https:\/\/review\.example\.com\/api\/seller-guide\?token=[a-f0-9.-]+)"/)[1];
+      assert.ok(body.text.includes(download));
       return Response.json({ id: 'message-id' });
     }
     assert.ok(target.endsWith('/seller_resource_signups?id=eq.' + id));
@@ -66,6 +70,15 @@ test('registers consent, sends the requested guide, then stores the delivery rec
   assert.equal(result.status, 200);
   assert.deepEqual(await result.json(), { status: 'ready' });
   assert.equal(mock.mock.callCount(), 3);
+  const fixture = Buffer.from('%PDF-test').toString('base64');
+  const fetchDownload = (url, method = 'GET') => downloadGuide({ request: new Request(url, { method }), env }, fixture);
+  const file = await fetchDownload(download);
+  assert.equal(file.headers.get('content-type'), 'application/pdf');
+  assert.match(file.headers.get('content-disposition'), /^attachment/);
+  assert.equal(await file.text(), '%PDF-test');
+  assert.equal(await (await fetchDownload(download, 'HEAD')).text(), '');
+  assert.equal((await fetchDownload(download + '0')).status, 404);
+  assert.equal((await fetchDownload('https://review.example.com/api/seller-guide')).status, 404);
 });
 
 test('returns truthful results for duplicate, pending, throttled and rejected requests', async (t) => {

@@ -10,7 +10,7 @@ execFileSync(process.execPath, ['scripts/build.mjs'], {
 });
 
 test('generated pages serve preserved routes, metadata and valid local links', async () => {
-  const routes = ['/', '/sell-your-home/', '/properties/', '/contact/', '/get-my-offer/', '/areas-we-serve/', '/texas/', '/alabama/', '/florida/', '/seller-resources/', '/photo-credits/'];
+  const routes = ['/', '/sell-your-home/', '/properties/', '/contact/', '/get-my-offer/', '/areas-we-serve/', '/texas/', '/alabama/', '/florida/', '/seller-resources/', '/photo-credits/', '/privacy-policy/'];
   for (const route of routes) {
     const html = await readFile('dist' + route + 'index.html', 'utf8');
     assert.equal([...html.matchAll(/<h1(?:\s[^>]+)?>/g)].length, 1);
@@ -52,6 +52,8 @@ test('generated pages serve preserved routes, metadata and valid local links', a
   assert.doesNotMatch(showcase, /sample listings|listing-cottage/);
   assert.ok((await readFile('dist/sitemap.xml', 'utf8')).includes('/properties/'));
   const credits = await readFile('dist/photo-credits/index.html', 'utf8');
+  assert.match(credits, /Chris Beckman/);
+  assert.doesNotMatch(credits, /Curtis Adams/);
   assert.ok(credits.includes('Some Houses We Have Bought'));
 });
 
@@ -63,7 +65,9 @@ test('review builds add search indexing directives', async () => {
     assert.match(await readFile('dist/index.html', 'utf8'), /name="robots" content="noindex, nofollow"/);
     assert.match(await readFile('dist/index.html', 'utf8'), /property="og:image" content="https:\/\/homebuyersco-review\.pages\.dev\/assets\/share-homebuyersco\.jpg"/);
     assert.match(await readFile('dist/_headers', 'utf8'), /X-Robots-Tag: noindex, nofollow/);
-    assert.match(await readFile('dist/_worker.js', 'utf8'), /return env\.ASSETS\.fetch\(request\)/);
+    const worker = await readFile('dist/_worker.js', 'utf8');
+    assert.match(worker, /await env\.ASSETS\.fetch\(request\)/);
+    assert.match(worker, /downloadGuide\(\{ request, env \}, guidePdf\)/);
   } finally {
     execFileSync(process.execPath, ['scripts/build.mjs'], {
       env: { ...process.env, REVIEW_NOINDEX: '0' }

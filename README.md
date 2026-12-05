@@ -12,7 +12,7 @@ Open http://127.0.0.1:8765/ to review locally.
 
 ## Cloudflare review link
 
-The current [public review](https://homebuyersco-review.pages.dev/) uses Cloudflare Pages Direct Upload. To prepare another upload, run `REVIEW_NOINDEX=1 REVIEW_DIRECT_UPLOAD=1 node scripts/build.mjs` and zip the contents of `dist` at the archive root. Deploy that ZIP from the existing Pages project. The build includes the signup endpoint and search-indexing directives.
+The [Pages preview](https://homebuyersco-review.pages.dev/) and website use Cloudflare Pages Direct Upload. Run `node scripts/build.mjs` and zip the contents of `dist` at the archive root. The build includes the signup and PDF download endpoints. The Pages hostnames return a noindex header, while the live website can be indexed.
 
 For an automatically deployed review, create a separate Git-integrated Pages project using the settings below.
 
@@ -38,7 +38,7 @@ The cash-offer contact page uses the existing published business phone and inbox
 
 ## Seller prep guide email signup
 
-The homepage and `/seller-resources/` offer a one-time email with the full seller prep guide in a branded HTML layout and a plain-text version. The website shows a signup form and delivers the checklist through email. The signup records consent and delivery acceptance in Supabase. It does not enroll the visitor in a marketing sequence.
+The homepage and `/seller-resources/` offer a one-time branded email with practical tips and a signed download link to the full PDF checklist. The signup records consent and delivery acceptance in Supabase. It does not enroll the visitor in a marketing sequence. Rotating `SUPABASE_SECRET_KEY` invalidates previously emailed PDF links.
 
 1. Create or select the Home Buyers CO Supabase project and run [the signup SQL](supabase/seller-resource-signups.sql) in its SQL Editor. It grants access to the backend role only.
 2. In Resend, create an API key with **Sending access**. For a test with no DNS changes, use `onboarding@resend.dev` and the email address on the Resend account. To send to other addresses, verify a separate approved sending domain.
@@ -53,7 +53,7 @@ The homepage and `/seller-resources/` offer a one-time email with the full selle
 | `RESOURCE_SITE_URL` | Text | The assigned HTTPS `pages.dev` review URL |
 | `RESOURCE_TEST_EMAIL` | Secret | The inbox on the Resend account. Required when using the shared Resend sender. Set this with a verified sender to keep testing limited to one inbox. |
 
-Redeploy after adding the variables. Use a test inbox you control to verify inbox delivery, the `seller_resource_signups` row, and the guide links. A provider acceptance receipt can be checked in Supabase and Resend. The signup rejects addresses outside the test inbox before contacting either provider. When ready for general signups, switch to a verified sender, clear `RESOURCE_TEST_EMAIL` and redeploy. Keep service keys out of GitHub and client code.
+Redeploy after adding the variables. Use a test inbox you control to verify inbox delivery, the `seller_resource_signups` row, and the PDF download. A provider acceptance receipt can be checked in Supabase and Resend. Keep `RESOURCE_TEST_EMAIL` to limit the Pages preview to one inbox. The canonical `homebuyersco.com` website accepts public signups and generates links on that hostname. Keep service keys out of GitHub and client code.
 
 [Pages variables and secrets](https://developers.cloudflare.com/pages/configuration/build-configuration/#environment-variables) · [Supabase API keys](https://supabase.com/docs/guides/api/api-keys) · [Resend sender domains](https://resend.com/docs/dashboard/domains/introduction)
 
@@ -72,7 +72,7 @@ The showcase renders the three illustrative entries in `content/showcase-example
 | [Get My Offer](https://homebuyersco.com/get-my-offer/) and [Areas We Serve](https://homebuyersco.com/areas-we-serve/) | Existing offer and service-area links for Texas, Alabama, and Florida | Restored the original URLs and used the existing offer contact workflow |
 | [Original homepage purchase gallery](https://homebuyersco.com/) | Seven distinct house exteriors published under “Some Houses We Have Bought” | Original upload URLs and the purchase attribution are recorded in `content/properties.json`. No paired renovation photos were verified |
 | [Homepage](https://homebuyersco.com/) and [Sell Your Home](https://homebuyersco.com/sell-your-home/) testimonial sections | Elementor renders the seller quotes and star ratings directly in the page. Several quotes recur across pages, and the homepage shows identical wording under two names | No live review provider or original review links were found. Use the business’s verified review profile or seller-approved original quotes before publishing testimonials |
-| [A Footage of a Beautiful House](https://www.pexels.com/video/a-footage-of-a-beautiful-house-5072388/) by Curtis Adams | Homepage background footage and still frame | [Pexels license](https://www.pexels.com/license/). Preview footage edited into an eased forward-and-reverse loop |
+| [Homepage video source](https://www.pexels.com/video/a-footage-of-a-beautiful-house-5072388/) | Homepage background footage and its still frame | [Pexels license](https://www.pexels.com/license/). Footage edited into an eased forward-and-reverse loop |
 | [Original Home Buyers CO logo](https://homebuyersco.com/wp-content/uploads/2025/09/995d2a5a-1400-4a16-af9c-1e002915f22a.png) | Original wordmark paired with the custom house-and-fence mark | The artwork is displayed cropped to the wordmark. The source image is preserved as published |
 
 The public indexed copy was used to verify what the business publishes. Testimonials, transaction counts, nationwide coverage, turnaround times, cost figures and guarantees were left out pending verification.
