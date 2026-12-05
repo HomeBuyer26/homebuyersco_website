@@ -25,7 +25,9 @@ test('generated pages serve preserved routes, metadata and valid local links', a
     }
   }
   const home = await readFile('dist/index.html', 'utf8');
-  assert.ok(home.includes('See if we can buy your house'));
+  assert.ok(home.includes('Get a cash offer'));
+  assert.ok(home.includes('>Get an offer '));
+  assert.match(home, /Get a cash offer <svg class="action-arrow"/);
   assert.ok(home.includes('data-src="/assets/neighborhood-loop.mp4"'));
   assert.ok(home.includes('data-shot="before"'));
   assert.ok(home.includes('data-shot="after"'));

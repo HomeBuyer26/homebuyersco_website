@@ -21,7 +21,7 @@ const brand = `<a class="brand" href="/" aria-label="${business} home">
   </svg>
   <span>Home Buyers <span class="brand-co">Co.</span></span>
 </a>`;
-const arrow = '<span aria-hidden="true">↗</span>';
+const arrow = '<svg class="action-arrow" aria-hidden="true" viewBox="0 0 24 24" fill="none"><path d="M4.5 12h14m-5-5.5L19 12l-5.5 5.5" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 const button = (href, label, kind = '') => `<a class="button ${kind}" href="${href}">${label} ${arrow}</a>`;
 
 const pages = {
@@ -37,22 +37,22 @@ const pages = {
         <div class="shell hero-inner">
           <div class="hero-copy">
             <h1>Still trying<br>to sell?</h1>
-            <p>Tell Chris what’s made it hard to sell. See if an as-is cash offer could be your next step.</p>
-            <div class="actions">${button('/contact/', 'See if we can buy your house', 'hero-cta')}</div>
+            <p>Share a few details about your house. Chris will take a look and let you know if an as-is cash sale could work for you.</p>
+            <div class="actions">${button('/contact/', 'Get a cash offer', 'hero-cta')}</div>
           </div>
-          <a class="hero-jump" href="#how-it-works">See how it works <span aria-hidden="true">↓</span></a>
+          <a class="hero-jump" href="#how-it-works">See how it works ${arrow}</a>
         </div>
       </section>
       <section class="section seller-process" id="how-it-works">
         <div class="shell">
-          <div class="section-heading"><p class="eyebrow">How it works</p><h2>Start with the address.</h2></div>
+          <div class="section-heading"><p class="eyebrow">How it works</p><h2>Start with your address.</h2></div>
           ${steps()}
         </div>
       </section>
       ${conditions()}
       <section class="section showcase-feature" id="showcase">
         <div class="shell">
-          <div class="showcase-copy"><p class="eyebrow">Before &amp; after example</p><h2>See what a property can become.</h2></div>
+          <div class="showcase-copy"><p class="eyebrow">Before &amp; after example</p><h2>See the potential.</h2></div>
           ${renovation()}
         </div>
       </section>
@@ -95,7 +95,7 @@ const pages = {
       ? `${pageIntro('Property showcase', 'Properties Chris has bought.', 'See past purchases by Home Buyers CO.')}
         <section class="section shell" aria-label="Past purchases"><div class="property-grid">${properties.map(propertyCard).join('')}</div></section>${contactBand()}`
       : `<section class="page-intro showcase-intro"><div class="shell"><p class="eyebrow">Property showcase</p>
-          <h1>See the possibilities.</h1><p class="lede">Three sample listings with illustrative photos show how we’ll present Chris’s future property stories.</p>
+          <h1>See the possibilities.</h1><p class="lede">Three sample listings with illustrative photos show how Chris’s property stories could look.</p>
         </div></section>
         <section class="section shell example-showcase" aria-label="Example listings"><div class="example-grid">${examples.map(exampleCard).join('')}</div></section>
         ${contactBand()}`
@@ -227,7 +227,7 @@ function conditions() {
         <div><dt>Vacant, inherited, or occupied</dt><dd>Empty houses, properties you’ve inherited, and rentals with tenants in place.</dd></div>
         <div><dt>Condos, townhomes, and land</dt><dd>Chris also considers multi-unit properties, vacant lots, and other residential parcels.</dd></div>
       </dl>
-      ${button('/contact/', 'Tell us about your property', 'condition-cta')}
+      ${button('/contact/', 'Get an offer', 'condition-cta')}
     </div>
   </section>`;
 }
@@ -265,7 +265,7 @@ function pageIntro(topic, heading, copy) {
 }
 
 function contactBand() {
-  return `<section class="contact-band"><div class="shell"><div><h2>Could we buy your house?</h2><p>Send Chris the address and find out.</p></div>${button('/contact/', 'Tell Chris about my house', 'light')}</div></section>`;
+  return `<section class="contact-band"><div class="shell"><div><h2>Could we buy your house?</h2><p>Send Chris the address and find out.</p></div>${button('/contact/', 'Get an offer', 'light')}</div></section>`;
 }
 
 function propertyCard(property) {
@@ -301,7 +301,7 @@ function layout(path, page) {
   <header class="header"><div class="shell header-inner">
     ${brand}
     <nav aria-label="Main navigation">${nav.map(([href, label]) => `<a href="${href}"${path === href ? ' aria-current="page"' : ''}>${label}</a>`).join('')}</nav>
-    <a class="header-action" href="/contact/"${path === '/contact/' ? ' aria-current="page"' : ''}>Ask about your house ${arrow}</a>
+    <a class="header-action" href="/contact/"${path === '/contact/' ? ' aria-current="page"' : ''}>Get an offer ${arrow}</a>
   </div></header>
   <main id="main">${page.body}</main>
   <footer class="footer"><div class="shell footer-inner">${brand}
