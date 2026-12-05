@@ -25,7 +25,7 @@ const brand = `<a class="brand" href="/" aria-label="${business} home">
     <path d="M6 34h48M6 42h48" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
     <path class="brand-pickets" d="m12 28 2.7-3.4 2.7 3.4v17H12V28Zm10.6 0 2.7-3.4 2.7 3.4v17h-5.4V28Zm10.6 0 2.7-3.4 2.7 3.4v17h-5.4V28Zm10.6 0 2.7-3.4 2.7 3.4v17h-5.4V28Z" fill="currentColor"/>
   </svg>
-  <span>Home Buyers <span class="brand-co">Co.</span></span>
+  <span class="brand-plaque"><span class="brand-wordmark"><img src="/assets/home-buyers-wordmark.png" alt="" width="728" height="220"></span></span>
 </a>`;
 const arrow = '<svg class="action-arrow" aria-hidden="true" viewBox="0 0 24 24" fill="none"><path d="M4.5 12h14m-5-5.5L19 12l-5.5 5.5" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 const button = (href, label, kind = '') => `<a class="button ${kind}" href="${href}">${label} ${arrow}</a>`;
@@ -306,7 +306,7 @@ function layout(path, page) {
   <meta property="og:image:height" content="630">
   <meta property="og:image:alt" content="${escape(shareImageAlt)}">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="theme-color" content="#101e34">
+  <meta name="theme-color" content="#225488">
   <link rel="icon" href="/favicon.ico?v=${faviconVersion}" sizes="16x16 32x32 48x48" type="image/x-icon">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png" sizes="180x180">
   <link rel="stylesheet" href="/assets/site.css">
