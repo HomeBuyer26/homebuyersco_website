@@ -35,59 +35,89 @@ if (form && directEmail) {
 }
 
 const heroVideo = document.querySelector('.hero-media video');
-const motionControl = document.querySelector('.motion-control');
 
-if (heroVideo && motionControl) {
+if (heroVideo) {
   const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
-  const start = () => {
+  let inView = true;
+  const syncPlayback = () => {
+    if (motion.matches || !inView || document.hidden) {
+      heroVideo.pause();
+      if (motion.matches) heroVideo.classList.remove('is-ready');
+      return;
+    }
     if (!heroVideo.hasAttribute('src')) heroVideo.src = heroVideo.dataset.src;
-    heroVideo.play().catch(() => {
-      motionControl.hidden = true;
-      heroVideo.classList.remove('is-ready');
-    });
+    heroVideo.play().catch(() => heroVideo.classList.remove('is-ready'));
   };
 
-  heroVideo.addEventListener('playing', () => {
-    heroVideo.classList.add('is-ready');
-    motionControl.textContent = 'Pause background video';
-    motionControl.hidden = false;
-  });
-  heroVideo.addEventListener('pause', () => {
-    motionControl.textContent = 'Play background video';
-  });
-  motionControl.addEventListener('click', () => {
-    if (heroVideo.paused) start();
-    else heroVideo.pause();
-  });
-  motion.addEventListener('change', () => {
-    if (motion.matches) {
-      heroVideo.pause();
-      heroVideo.classList.remove('is-ready');
-      motionControl.hidden = true;
-    } else {
-      start();
-    }
-  });
-  if (!motion.matches) start();
+  heroVideo.addEventListener('playing', () => heroVideo.classList.add('is-ready'));
+  motion.addEventListener('change', syncPlayback);
+  document.addEventListener('visibilitychange', syncPlayback);
+  if ('IntersectionObserver' in window) {
+    new IntersectionObserver(([entry]) => {
+      inView = entry.isIntersecting;
+      syncPlayback();
+    }).observe(heroVideo);
+  } else {
+    syncPlayback();
+  }
 }
 
 const comparison = document.querySelector('[data-comparison]');
 
 if (comparison) {
-  const controls = comparison.querySelector('.comparison-controls');
-  const buttons = Array.from(controls.querySelectorAll('[data-view]'));
+  const next = comparison.querySelector('.comparison-next');
   const photos = Array.from(comparison.querySelectorAll('[data-shot]'));
+  const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
+  let inView = false;
+  let pointerOver = false;
+  let timer;
 
-  function showPhoto(side) {
-    for (const photo of photos) photo.hidden = photo.dataset.shot !== side;
-    for (const button of buttons) {
-      button.setAttribute('aria-pressed', String(button.dataset.view === side));
+  const showPhoto = (side) => {
+    comparison.dataset.active = side;
+    for (const photo of photos) photo.setAttribute('aria-hidden', String(photo.dataset.shot !== side));
+    next.setAttribute('aria-label', side === 'before' ? 'Show after photo' : 'Show before photo');
+  };
+  const advance = () => showPhoto(comparison.dataset.active === 'before' ? 'after' : 'before');
+  const syncTimer = () => {
+    clearInterval(timer);
+    if (inView && !motion.matches && !document.hidden && !pointerOver && !comparison.contains(document.activeElement)) {
+      timer = setInterval(advance, 5000);
     }
-  }
+  };
 
   showPhoto('before');
-  controls.hidden = false;
-  for (const button of buttons) button.addEventListener('click', () => showPhoto(button.dataset.view));
+  next.hidden = false;
+  next.addEventListener('click', advance);
+  comparison.addEventListener('pointerenter', (event) => {
+    if (event.pointerType !== 'mouse') return;
+    pointerOver = true;
+    syncTimer();
+  });
+  comparison.addEventListener('pointerleave', () => {
+    pointerOver = false;
+    syncTimer();
+  });
+  comparison.addEventListener('focusin', syncTimer);
+  comparison.addEventListener('focusout', () => setTimeout(syncTimer, 0));
+  motion.addEventListener('change', syncTimer);
+  document.addEventListener('visibilitychange', syncTimer);
+  if ('IntersectionObserver' in window) {
+    new IntersectionObserver(([entry]) => {
+      inView = entry.intersectionRatio >= 0.5;
+      syncTimer();
+    }, { threshold: 0.5 }).observe(comparison.querySelector('.comparison-photos'));
+  }
+}
+
+const propertyNav = document.querySelector('.header a[href="/#property-types"]');
+
+if (propertyNav && window.location.pathname === '/') {
+  const syncSection = () => {
+    if (window.location.hash === '#property-types') propertyNav.setAttribute('aria-current', 'location');
+    else propertyNav.removeAttribute('aria-current');
+  };
+  window.addEventListener('hashchange', syncSection);
+  syncSection();
 }
 
 const resources = document.querySelector('#resource-signup');

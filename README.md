@@ -12,6 +12,10 @@ Open http://127.0.0.1:8765/ to review locally.
 
 ## Cloudflare review link
 
+The current [public review](https://homebuyersco-review.pages.dev/) uses Cloudflare Pages Direct Upload. To prepare another upload, run `REVIEW_NOINDEX=1 REVIEW_DIRECT_UPLOAD=1 node scripts/build.mjs` and zip the contents of `dist` at the archive root. Deploy that ZIP from the existing Pages project. The build includes the signup endpoint and search-indexing directives.
+
+For an automatically deployed review, create a separate Git-integrated Pages project using the settings below.
+
 In the Home Buyers CO Cloudflare account, open **Workers & Pages → Create application → Pages → Import an existing Git repository**. Authorize GitHub for `HomeBuyer26/homebuyersco_website` and use the following build settings.
 
 | Setting | Value |
@@ -63,7 +67,7 @@ Add approved local photos under `public/assets/` and list each property in `cont
 | [Live homepage](https://homebuyersco.com/) | Company identity, as-is property sales and general cash offer process | Retained the indexed URL and rewrote the copy |
 | [Live Sell Your Home page](https://homebuyersco.com/sell-your-home/) | Seller questions, eligible property types, `855-936-0175` and `info@homebuyersco.com` | Retained the page URL and indexed public contact details |
 | Live page source, robots file, sitemap and image search | Direct retrieval failed in the working environment. Image search produced no matching source images. | Other legacy URLs and purchase photography remain unverified |
-| [A Footage of a Beautiful House](https://www.pexels.com/video/a-footage-of-a-beautiful-house-5072388/) by Curtis Adams | Homepage background footage and still frame | [Pexels license](https://www.pexels.com/license/). Preview footage |
+| [A Footage of a Beautiful House](https://www.pexels.com/video/a-footage-of-a-beautiful-house-5072388/) by Curtis Adams | Homepage background footage and still frame | [Pexels license](https://www.pexels.com/license/). Preview footage edited into an eased forward-and-reverse loop |
 | [Charming Traditional House with Front Porch and Garden](https://www.pexels.com/photo/charming-traditional-house-with-front-porch-and-garden-34625611/) by Makayla Asuncion | Property types section photography | [Pexels license](https://www.pexels.com/license/). Preview photograph |
 | [El Cielito Springs, Santa Barbara](https://commons.wikimedia.org/wiki/File:El_Cielito_Springs,_Santa_Barbara_by_Michael_E._Arth_-_Before_%26_After.jpg) by Michael E. Arth | Before and after of the same property, cropped into two files | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). Credited preview example, excluded from Chris’s purchase showcase |
 | Home Buyers CO roofline logo concept | Custom wordmark and architectural mark developed for this preview | Original site artwork could not be retrieved for comparison |

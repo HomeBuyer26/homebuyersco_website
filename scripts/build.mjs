@@ -12,7 +12,14 @@ const properties = JSON.parse(await readFile('content/properties.json', 'utf8'))
 const escape = (value) => String(value).replace(/[&<>"']/g, (c) => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
 })[c]);
-const brand = `<a class="brand" href="/" aria-label="${business} home"><svg class="brand-mark" aria-hidden="true" viewBox="0 0 56 56" fill="none"><rect x="1" y="1" width="54" height="54" rx="10" stroke="currentColor" stroke-opacity=".48"/><path d="M10 29 28 14l18 15M16 29v12h24V29M24 41V30h8v11" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Home Buyers <span class="brand-co">Co.</span></span></a>`;
+const brand = `<a class="brand" href="/" aria-label="${business} home">
+  <svg class="brand-mark" aria-hidden="true" viewBox="0 0 56 56" fill="none">
+    <path class="brand-frame" d="M28 3 51 16v24L28 53 5 40V16L28 3Z" stroke="currentColor"/>
+    <path class="brand-eave" d="m12 28 16-13 16 13M17 24.5V20l11-9 11 9v4.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M19 29v11m18-11v11M19 34.5h18M25 40v-7m6 7v-7" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+  </svg>
+  <span>Home Buyers <span class="brand-co">Co.</span></span>
+</a>`;
 const arrow = '<span aria-hidden="true">↗</span>';
 const button = (href, label, kind = '') => `<a class="button ${kind}" href="${href}">${label} ${arrow}</a>`;
 
@@ -24,44 +31,40 @@ const pages = {
       <section class="hero">
         <div class="hero-media" aria-hidden="true">
           <img src="/assets/house-front.jpg" alt="" fetchpriority="high">
-          <video data-src="/assets/neighborhood.mp4" muted loop playsinline preload="none"></video>
+          <video data-src="/assets/neighborhood-loop.mp4" muted loop playsinline preload="none"></video>
         </div>
         <div class="shell hero-inner">
           <div class="hero-copy">
             <h1>Still trying<br>to sell?</h1>
-            <p>A direct cash offer could give you another way forward. Tell Chris about your property and what’s made selling it difficult.</p>
-            <div class="actions">${button('/contact/', 'See if we can buy your house', 'hero-cta')}<a class="quiet-link" href="${call}">Call ${phone}</a></div>
+            <p>Tell Chris what’s made it hard to sell. See if an as-is cash offer could be your next step.</p>
+            <div class="actions">${button('/contact/', 'See if we can buy your house', 'hero-cta')}</div>
           </div>
           <a class="hero-jump" href="#how-it-works">See how it works <span aria-hidden="true">↓</span></a>
-          <button class="motion-control" type="button" hidden>Pause background video</button>
         </div>
       </section>
-      <section class="value-strip" aria-label="What to expect">
-        <ul class="shell"><li>Sell as-is</li><li>Review the offer at your pace</li><li>Talk through your closing date</li></ul>
-      </section>
-      <section class="section shell" id="how-it-works">
-        <div class="section-heading"><p class="eyebrow">How it works</p><h2>Start with the address.</h2></div>
-        ${steps()}
-      </section>
-      <section class="feature" id="property-types">
-        <div class="feature-photo"><img src="/assets/front-porch.jpg" alt="A traditional house with a wraparound front porch and garden" loading="lazy" width="1000" height="667"></div>
-        <div class="feature-copy">
-          <p class="eyebrow">What we buy</p><h2>Leave the repairs for the next owner.</h2>
-          <p>A house that needs work, an inherited home, a rental you’re ready to sell, or a vacant lot. Tell Chris what you have.</p>
-          <a class="text-link" href="/sell-your-home/">See what you can sell ${arrow}</a>
+      <section class="section seller-process" id="how-it-works">
+        <div class="shell">
+          <div class="section-heading"><p class="eyebrow">How it works</p><h2>Start with the address.</h2></div>
+          ${steps()}
+          <p id="property-types" class="process-types"><strong>What Chris considers</strong> Houses that need work, inherited homes, rentals, and vacant land.</p>
         </div>
       </section>
-      <section class="section shell showcase-feature" id="showcase">
-        <div class="showcase-copy"><p class="eyebrow">Before &amp; after</p><h2>See what a property can become.</h2><p>Explore a renovation example. Chris’s purchases will appear in the property showcase as photos are available.</p><a class="text-link" href="/properties/">Visit the showcase ${arrow}</a></div>
-        ${renovation()}
+      <section class="section showcase-feature" id="showcase">
+        <div class="shell">
+          <div class="showcase-copy"><p class="eyebrow">Before &amp; after</p><h2>See what a property can become.</h2></div>
+          ${renovation()}
+        </div>
       </section>
-      <section class="section about-chris">
-        <div class="shell intro"><div><p class="eyebrow">Who you’ll talk to</p><h2>Meet Chris.</h2></div>
-          <div><p class="lede">Tell Chris what you own, what’s holding up the sale and when you’d like to move on. He’ll let you know whether a direct cash sale is a fit.</p><a class="text-link" href="${call}">Call ${phone} ${arrow}</a></div>
+      <section class="about-chris">
+        <img src="/assets/front-porch.jpg" alt="" loading="lazy" width="1000" height="667">
+        <div class="shell chris-note">
+          <div><h2>Meet Chris.</h2>
+            <p>Tell him what’s holding up the sale. He’ll let you know if a direct cash offer could work for your property.</p>
+            <a class="text-link" href="${call}">Call Chris at ${phone} ${arrow}</a>
+          </div>
         </div>
       </section>
       ${resourceSignup()}
-      ${contactBand()}
     `
   },
   '/sell-your-home/': {
@@ -187,13 +190,10 @@ function resourceSignup() {
 
 function renovation() {
   return `<figure class="comparison" data-comparison>
-    <div class="comparison-controls" role="group" aria-label="Choose a renovation photo" hidden>
-      <button type="button" aria-pressed="true" data-view="before">Before</button>
-      <button type="button" aria-pressed="false" data-view="after">After</button>
-    </div>
     <div class="comparison-photos">
       <div data-shot="before"><img src="/assets/renovation-before.jpg" alt="Before renovation, a paved patio and outdoor seating below the porch" loading="lazy"><span class="shot-label">Before</span></div>
       <div data-shot="after"><img src="/assets/renovation-after.jpg" alt="After renovation, a natural-style pool and stone landscaping below the same porch" loading="lazy"><span class="shot-label">After</span></div>
+      <button class="comparison-next" type="button" aria-label="Show after photo" hidden><svg aria-hidden="true" viewBox="0 0 24 24" fill="none"><path d="m9 5 7 7-7 7" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"/></svg></button>
     </div>
     <figcaption>El Cielito Springs, Santa Barbara. Example by <a href="https://commons.wikimedia.org/wiki/File:El_Cielito_Springs,_Santa_Barbara_by_Michael_E._Arth_-_Before_%26_After.jpg">Michael E. Arth</a>, cropped. <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>.</figcaption>
   </figure>`;
@@ -256,7 +256,7 @@ function layout(path, page) {
   <header class="header"><div class="shell header-inner">
     ${brand}
     <nav aria-label="Main navigation">${nav.map(([href, label]) => `<a href="${href}"${path === href ? ' aria-current="page"' : ''}>${label}</a>`).join('')}</nav>
-    <a class="header-action" href="/contact/">Ask about your house ${arrow}</a>
+    <a class="header-action" href="/contact/"${path === '/contact/' ? ' aria-current="page"' : ''}>Ask about your house ${arrow}</a>
   </div></header>
   <main id="main">${page.body}</main>
   <footer class="footer"><div class="shell footer-inner">${brand}
@@ -271,6 +271,19 @@ await rm('dist', { recursive: true, force: true });
 await mkdir('dist', { recursive: true });
 await cp('public', 'dist', { recursive: true });
 if (reviewNoIndex) await appendFile('dist/_headers', '  X-Robots-Tag: noindex, nofollow\n');
+if (process.env.REVIEW_DIRECT_UPLOAD === '1') {
+  const handler = await readFile('functions/api/seller-resources.js', 'utf8');
+  await writeFile('dist/_worker.js', handler + `
+export default {
+  fetch(request, env) {
+    if (new URL(request.url).pathname === '/api/seller-resources') {
+      return onRequest({ request, env });
+    }
+    return env.ASSETS.fetch(request);
+  }
+};
+`);
+}
 for (const property of properties) await readFile(join('dist', property.image));
 for (const [path, page] of Object.entries(pages)) {
   const directory = join('dist', path);

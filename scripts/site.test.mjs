@@ -26,9 +26,11 @@ test('generated pages serve preserved routes, metadata and valid local links', a
   }
   const home = await readFile('dist/index.html', 'utf8');
   assert.ok(home.includes('See if we can buy your house'));
-  assert.ok(home.includes('data-src="/assets/neighborhood.mp4"'));
+  assert.ok(home.includes('data-src="/assets/neighborhood-loop.mp4"'));
   assert.ok(home.includes('data-shot="before"'));
   assert.ok(home.includes('data-shot="after"'));
+  assert.ok(home.includes('class="comparison-next"'));
+  assert.ok(!home.includes('Pause background video'));
   assert.ok(home.includes('Not ready to sell yet?'));
   const guide = await readFile('dist/seller-resources/index.html', 'utf8');
   for (const fragment of ['get-ready', 'property-details', 'compare-offers']) {
@@ -44,11 +46,12 @@ test('generated pages serve preserved routes, metadata and valid local links', a
 
 test('review builds add search indexing directives', async () => {
   execFileSync(process.execPath, ['scripts/build.mjs'], {
-    env: { ...process.env, REVIEW_NOINDEX: '1' }
+    env: { ...process.env, REVIEW_NOINDEX: '1', REVIEW_DIRECT_UPLOAD: '1' }
   });
   try {
     assert.match(await readFile('dist/index.html', 'utf8'), /name="robots" content="noindex, nofollow"/);
     assert.match(await readFile('dist/_headers', 'utf8'), /X-Robots-Tag: noindex, nofollow/);
+    assert.match(await readFile('dist/_worker.js', 'utf8'), /return env\.ASSETS\.fetch\(request\)/);
   } finally {
     execFileSync(process.execPath, ['scripts/build.mjs'], {
       env: { ...process.env, REVIEW_NOINDEX: '0' }
