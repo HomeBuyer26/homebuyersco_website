@@ -33,3 +33,59 @@ if (form && directEmail) {
       + '&body=' + encodeURIComponent(message);
   });
 }
+
+const heroVideo = document.querySelector('.hero-media video');
+const motionControl = document.querySelector('.motion-control');
+
+if (heroVideo && motionControl) {
+  const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
+  const start = () => {
+    if (!heroVideo.hasAttribute('src')) heroVideo.src = heroVideo.dataset.src;
+    heroVideo.play().catch(() => {
+      motionControl.hidden = true;
+      heroVideo.classList.remove('is-ready');
+    });
+  };
+
+  heroVideo.addEventListener('playing', () => {
+    heroVideo.classList.add('is-ready');
+    motionControl.textContent = 'Pause background video';
+    motionControl.hidden = false;
+  });
+  heroVideo.addEventListener('pause', () => {
+    motionControl.textContent = 'Play background video';
+  });
+  motionControl.addEventListener('click', () => {
+    if (heroVideo.paused) start();
+    else heroVideo.pause();
+  });
+  motion.addEventListener('change', () => {
+    if (motion.matches) {
+      heroVideo.pause();
+      heroVideo.classList.remove('is-ready');
+      motionControl.hidden = true;
+    } else {
+      start();
+    }
+  });
+  if (!motion.matches) start();
+}
+
+const comparison = document.querySelector('[data-comparison]');
+
+if (comparison) {
+  const controls = comparison.querySelector('.comparison-controls');
+  const buttons = Array.from(controls.querySelectorAll('[data-view]'));
+  const photos = Array.from(comparison.querySelectorAll('[data-shot]'));
+
+  function showPhoto(side) {
+    for (const photo of photos) photo.hidden = photo.dataset.shot !== side;
+    for (const button of buttons) {
+      button.setAttribute('aria-pressed', String(button.dataset.view === side));
+    }
+  }
+
+  showPhoto('before');
+  controls.hidden = false;
+  for (const button of buttons) button.addEventListener('click', () => showPhoto(button.dataset.view));
+}

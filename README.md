@@ -33,6 +33,9 @@ Add approved local photos under `public/assets/` and list each property in `cont
 | [Live homepage](https://homebuyersco.com/) | Company identity, as-is property sales and general cash offer process | Retained the indexed URL and rewrote the copy |
 | [Live Sell Your Home page](https://homebuyersco.com/sell-your-home/) | Seller questions, eligible property types, `855-936-0175` and `info@homebuyersco.com` | Retained the page URL and indexed public contact details |
 | Live page source, robots file, sitemap and image search | Direct retrieval failed in the working environment. Image search produced no matching source images. | Other legacy URLs and purchase photography remain unverified |
-| `public/assets/bungalow.jpg` | AI-generated editorial illustration, created for this project | Labeled in the homepage caption and excluded from the showcase |
+| [A Footage of a Beautiful House](https://www.pexels.com/video/a-footage-of-a-beautiful-house-5072388/) by Curtis Adams | Homepage background footage and still frame | [Pexels license](https://www.pexels.com/license/). Preview footage |
+| [Charming Traditional House with Front Porch and Garden](https://www.pexels.com/photo/charming-traditional-house-with-front-porch-and-garden-34625611/) by Makayla Asuncion | Property types section photography | [Pexels license](https://www.pexels.com/license/). Preview photograph |
+| [El Cielito Springs, Santa Barbara](https://commons.wikimedia.org/wiki/File:El_Cielito_Springs,_Santa_Barbara_by_Michael_E._Arth_-_Before_%26_After.jpg) by Michael E. Arth | Before and after of the same property, cropped into two files | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). Credited preview example, excluded from Chris’s purchase showcase |
+| Home Buyers CO roofline logo concept | Custom wordmark and architectural mark developed for this preview | Original site artwork could not be retrieved for comparison |
 
 The public indexed copy was used to verify what the business publishes. Testimonials, transaction counts, nationwide coverage, turnaround times, cost figures and guarantees were left out pending verification.

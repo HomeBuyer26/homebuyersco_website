@@ -23,7 +23,10 @@ test('generated pages serve preserved routes, metadata and valid local links', a
     }
   }
   const home = await readFile('dist/index.html', 'utf8');
-  assert.ok(home.includes('AI-generated illustration'));
+  assert.ok(home.includes('See if we can buy your house'));
+  assert.ok(home.includes('data-src="/assets/neighborhood.mp4"'));
+  assert.ok(home.includes('data-shot="before"'));
+  assert.ok(home.includes('data-shot="after"'));
   const showcase = await readFile('dist/properties/index.html', 'utf8');
   const inventory = JSON.parse(await readFile('content/properties.json', 'utf8'));
   if (!inventory.length) {
@@ -47,7 +50,9 @@ test('inquiry creates an encoded email draft without sending or clearing fields'
   };
   const email = { getAttribute: () => 'mailto:info@homebuyersco.com' };
   runInNewContext(source, {
-    window, document: { querySelector: (selector) => selector === '#property-email' ? form : email },
+    window, document: { querySelector: (selector) => ({
+      '#property-email': form, '#direct-email': email
+    })[selector] ?? null },
     FormData: function () { return values; }
   });
   assert.equal(form.hidden, false);

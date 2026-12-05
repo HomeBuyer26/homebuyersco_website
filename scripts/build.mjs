@@ -11,7 +11,7 @@ const properties = JSON.parse(await readFile('content/properties.json', 'utf8'))
 const escape = (value) => String(value).replace(/[&<>"']/g, (c) => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
 })[c]);
-const brand = `<a class="brand" href="/" aria-label="${business} home"><span class="brand-mark" aria-hidden="true"><i></i></span><span>HOME BUYERS<span class="brand-co"> CO.</span></span></a>`;
+const brand = `<a class="brand" href="/" aria-label="${business} home"><svg class="brand-mark" aria-hidden="true" viewBox="0 0 56 56" fill="none"><rect x="1" y="1" width="54" height="54" rx="10" stroke="currentColor" stroke-opacity=".48"/><path d="M10 29 28 14l18 15M16 29v12h24V29M24 41V30h8v11" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Home Buyers <span class="brand-co">Co.</span></span></a>`;
 const arrow = '<span aria-hidden="true">↗</span>';
 const button = (href, label, kind = '') => `<a class="button ${kind}" href="${href}">${label} ${arrow}</a>`;
 
@@ -20,34 +20,44 @@ const pages = {
     title: 'Sell Your Property As-Is for Cash | Home Buyers CO',
     description: 'Explore a direct cash sale for your house, rental property or land. Tell Chris about your property and discuss an offer and a closing date.',
     body: `
-      <section class="hero shell">
-        <div class="hero-copy">
-          <p class="eyebrow">A direct cash sale</p>
-          <h1>A simpler way to <em>sell your property.</em></h1>
-          <p class="lede">Tell Chris about your house, rental or land. We’ll look at it as-is and talk through what a cash sale could look like for you.</p>
-          <div class="actions">${button('/contact/', 'Request a cash offer')}<a class="quiet-link" href="${call}">Call ${phone}</a></div>
+      <section class="hero">
+        <div class="hero-media" aria-hidden="true">
+          <img src="/assets/house-front.jpg" alt="" fetchpriority="high">
+          <video data-src="/assets/neighborhood.mp4" muted loop playsinline preload="none"></video>
         </div>
-        <figure class="hero-photo">
-          <img src="/assets/bungalow.jpg" width="1120" height="746" alt="Illustration of a blue bungalow with a front porch at dusk" fetchpriority="high">
-          <figcaption>AI-generated illustration</figcaption>
-        </figure>
+        <div class="shell hero-inner">
+          <div class="hero-copy">
+            <h1>Still trying<br>to sell?</h1>
+            <p>A direct cash offer could give you another way forward. Tell Chris about your property and what’s made selling it difficult.</p>
+            <div class="actions">${button('/contact/', 'See if we can buy your house', 'hero-cta')}<a class="quiet-link" href="${call}">Call ${phone}</a></div>
+          </div>
+          <a class="hero-jump" href="#how-it-works">See how it works <span aria-hidden="true">↓</span></a>
+          <button class="motion-control" type="button" hidden>Pause background video</button>
+        </div>
       </section>
-      <div class="benefits">
-        <ul class="shell"><li>Sell as-is</li><li>Review your offer with no obligation</li><li>Agree on a closing date</li></ul>
-      </div>
+      <section class="value-strip" aria-label="What to expect">
+        <ul class="shell"><li>Sell as-is</li><li>Review the offer at your pace</li><li>Talk through your closing date</li></ul>
+      </section>
       <section class="section shell" id="how-it-works">
-        <div class="section-heading"><p class="eyebrow">How it works</p><h2>Three steps to a cash sale.</h2></div>
+        <div class="section-heading"><p class="eyebrow">How it works</p><h2>Start with the address.</h2></div>
         ${steps()}
-        <a class="text-link" href="/sell-your-home/">Explore the selling process ${arrow}</a>
       </section>
-      <section class="section types" id="property-types">
-        <div class="shell"><div class="section-heading"><p class="eyebrow">What we buy</p><h2>Houses, rentals and land.</h2></div>
-          ${typeCards()}
+      <section class="feature" id="property-types">
+        <div class="feature-photo"><img src="/assets/front-porch.jpg" alt="A traditional house with a wraparound front porch and garden" loading="lazy" width="1000" height="667"></div>
+        <div class="feature-copy">
+          <p class="eyebrow">What we buy</p><h2>Leave the repairs for the next owner.</h2>
+          <p>A house that needs work, an inherited home, a rental you’re ready to sell, or a vacant lot. Tell Chris what you have.</p>
+          <a class="text-link" href="/sell-your-home/">See what you can sell ${arrow}</a>
         </div>
       </section>
-      <section class="section shell intro">
-        <div><p class="eyebrow">Home Buyers CO</p><h2>Meet Chris.</h2></div>
-        <div><p class="lede">Chris is the person behind Home Buyers CO. Tell him what you own and what’s driving your timeline. He’ll review the property and explain the next steps if a cash sale is a fit.</p><a class="text-link" href="/properties/">Explore the property showcase ${arrow}</a></div>
+      <section class="section shell showcase-feature" id="showcase">
+        <div class="showcase-copy"><p class="eyebrow">Before &amp; after</p><h2>See what a property can become.</h2><p>Explore a renovation example. Chris’s purchases will appear in the property showcase as photos are available.</p><a class="text-link" href="/properties/">Visit the showcase ${arrow}</a></div>
+        ${renovation()}
+      </section>
+      <section class="section about-chris">
+        <div class="shell intro"><div><p class="eyebrow">Who you’ll talk to</p><h2>Meet Chris.</h2></div>
+          <div><p class="lede">Tell Chris what you own, what’s holding up the sale and when you’d like to move on. He’ll let you know whether a direct cash sale is a fit.</p><a class="text-link" href="${call}">Call ${phone} ${arrow}</a></div>
+        </div>
       </section>
       ${contactBand()}
     `
@@ -111,6 +121,20 @@ const pages = {
   }
 };
 
+function renovation() {
+  return `<figure class="comparison" data-comparison>
+    <div class="comparison-controls" role="group" aria-label="Choose a renovation photo" hidden>
+      <button type="button" aria-pressed="true" data-view="before">Before</button>
+      <button type="button" aria-pressed="false" data-view="after">After</button>
+    </div>
+    <div class="comparison-photos">
+      <div data-shot="before"><img src="/assets/renovation-before.jpg" alt="Before renovation, a paved patio and outdoor seating below the porch" loading="lazy"><span class="shot-label">Before</span></div>
+      <div data-shot="after"><img src="/assets/renovation-after.jpg" alt="After renovation, a natural-style pool and stone landscaping below the same porch" loading="lazy"><span class="shot-label">After</span></div>
+    </div>
+    <figcaption>El Cielito Springs, Santa Barbara. Example by <a href="https://commons.wikimedia.org/wiki/File:El_Cielito_Springs,_Santa_Barbara_by_Michael_E._Arth_-_Before_%26_After.jpg">Michael E. Arth</a>, cropped. <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>.</figcaption>
+  </figure>`;
+}
+
 function steps() {
   return `<ol class="steps">
     <li><span aria-hidden="true">01</span><h3>Tell us about the property</h3><p>Share the address, its condition and the timeframe you have in mind.</p></li>
@@ -132,7 +156,7 @@ function pageIntro(topic, heading, copy) {
 }
 
 function contactBand() {
-  return `<section class="contact-band"><div class="shell"><div><h2>Let’s talk about your property.</h2><p>Share a few details to get the conversation started.</p></div>${button('/contact/', 'Request a cash offer', 'light')}</div></section>`;
+  return `<section class="contact-band"><div class="shell"><div><h2>Could we buy your house?</h2><p>Send Chris the address and find out.</p></div>${button('/contact/', 'Tell Chris about my house', 'light')}</div></section>`;
 }
 
 function propertyCard(property) {
@@ -146,7 +170,7 @@ function propertyCard(property) {
 }
 
 function layout(path, page) {
-  const nav = [['/sell-your-home/', 'How it works'], ['/#property-types', 'What we buy'], ['/properties/', 'Showcase'], ['/contact/', 'Contact']];
+  const nav = [['/sell-your-home/', 'How it works'], ['/#property-types', 'What we buy'], ['/properties/', 'Showcase']];
   return `<!doctype html>
 <html lang="en">
 <head>
@@ -163,12 +187,12 @@ function layout(path, page) {
   <link rel="stylesheet" href="/assets/site.css">
   <script src="/assets/site.js" defer></script>
 </head>
-<body>
+<body${path === '/' ? ' class="home"' : ''}>
   <a class="skip" href="#main">Skip to content</a>
   <header class="header"><div class="shell header-inner">
     ${brand}
     <nav aria-label="Main navigation">${nav.map(([href, label]) => `<a href="${href}"${path === href ? ' aria-current="page"' : ''}>${label}</a>`).join('')}</nav>
-    <a class="header-call" href="${call}">${phone}</a>
+    <a class="header-action" href="/contact/">Ask about your house ${arrow}</a>
   </div></header>
   <main id="main">${page.body}</main>
   <footer class="footer"><div class="shell footer-inner">${brand}
