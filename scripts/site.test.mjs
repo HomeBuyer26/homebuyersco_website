@@ -15,6 +15,8 @@ test('generated pages serve preserved routes, metadata and valid local links', a
     const html = await readFile('dist' + route + 'index.html', 'utf8');
     assert.equal([...html.matchAll(/<h1>/g)].length, 1);
     assert.ok(html.includes('href="https://homebuyersco.com' + route + '"'));
+    assert.ok(html.includes('property="og:image" content="https://homebuyersco.com/assets/share-homebuyersco.jpg"'));
+    assert.ok(html.includes('rel="icon" href="/favicon.ico"'));
     assert.ok(html.includes('tel:+18559360175'));
     assert.ok(html.includes('mailto:info@homebuyersco.com'));
     for (const [, url] of html.matchAll(/(?:href|src)="(\/[^"]*)"/g)) {
@@ -55,10 +57,11 @@ test('generated pages serve preserved routes, metadata and valid local links', a
 
 test('review builds add search indexing directives', async () => {
   execFileSync(process.execPath, ['scripts/build.mjs'], {
-    env: { ...process.env, REVIEW_NOINDEX: '1', REVIEW_DIRECT_UPLOAD: '1' }
+    env: { ...process.env, REVIEW_NOINDEX: '1', REVIEW_DIRECT_UPLOAD: '1', REVIEW_SITE_URL: 'https://homebuyersco-review.pages.dev' }
   });
   try {
     assert.match(await readFile('dist/index.html', 'utf8'), /name="robots" content="noindex, nofollow"/);
+    assert.match(await readFile('dist/index.html', 'utf8'), /property="og:image" content="https:\/\/homebuyersco-review\.pages\.dev\/assets\/share-homebuyersco\.jpg"/);
     assert.match(await readFile('dist/_headers', 'utf8'), /X-Robots-Tag: noindex, nofollow/);
     assert.match(await readFile('dist/_worker.js', 'utf8'), /return env\.ASSETS\.fetch\(request\)/);
   } finally {

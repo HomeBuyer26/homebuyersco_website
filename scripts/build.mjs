@@ -8,6 +8,11 @@ const call = 'tel:+18559360175';
 const email = 'info@homebuyersco.com';
 const mail = 'mailto:' + email;
 const reviewNoIndex = process.env.REVIEW_NOINDEX === '1';
+const shareOrigin = reviewNoIndex
+  ? new URL(process.env.REVIEW_SITE_URL || process.env.CF_PAGES_URL || 'https://homebuyersco-review.pages.dev').origin
+  : origin;
+const shareImage = shareOrigin + '/assets/share-homebuyersco.jpg';
+const shareImageAlt = 'Home Buyers Co. and Sell your house as-is, over a house exterior';
 const properties = JSON.parse(await readFile('content/properties.json', 'utf8'));
 const examples = JSON.parse(await readFile('content/showcase-examples.json', 'utf8'));
 const escape = (value) => String(value).replace(/[&<>"']/g, (c) => ({
@@ -28,6 +33,8 @@ const pages = {
   '/': {
     title: 'Sell Your Property As-Is for Cash | Home Buyers CO',
     description: 'Explore a direct cash sale for your house, rental property or land. Tell Chris about your property and discuss an offer and a closing date.',
+    shareTitle: 'Home Buyers CO',
+    shareDescription: 'Explore an as-is cash sale and tell Chris about your property.',
     body: `
       <section class="hero">
         <div class="hero-media" aria-hidden="true">
@@ -165,10 +172,10 @@ const pages = {
           <form id="property-email" aria-describedby="email-help" hidden>
             <div class="fields">
               <label>Your name<input name="name" autocomplete="name" maxlength="100" required></label>
-              <label>Callback number <span>(optional)</span><input type="tel" name="phone" autocomplete="tel" maxlength="40"></label>
+              <label><span>Callback number <span class="field-optional">(optional)</span></span><input type="tel" name="phone" autocomplete="tel" maxlength="40"></label>
               <label class="field-wide">Property address<input name="address" maxlength="180" required></label>
               <label class="field-wide">Property type<select name="type" required><option value="">Select a property type</option><option>Single-family house</option><option>Condo or townhouse</option><option>Rental or multi-unit property</option><option>Vacant land</option><option>Other</option></select></label>
-              <label class="field-wide">Condition and timeline <span>(optional)</span><textarea name="details" rows="3" maxlength="500"></textarea></label>
+              <label class="field-wide"><span>Condition and timeline <span class="field-optional">(optional)</span></span><textarea name="details" rows="3" maxlength="500"></textarea></label>
             </div>
             <button class="button" type="submit">Open email draft ${arrow}</button>
             <p class="form-status" role="status"></p>
@@ -290,9 +297,19 @@ function layout(path, page) {
   ${reviewNoIndex || page.robots ? `<meta name="robots" content="${reviewNoIndex ? 'noindex, nofollow' : page.robots}">` : ''}
   ${path === '/404/' ? '' : `<link rel="canonical" href="${origin + path}">`}
   <meta property="og:site_name" content="${business}">
-  <meta property="og:title" content="${escape(page.title)}">
-  <meta property="og:description" content="${escape(page.description)}">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="${escape(shareOrigin + path)}">
+  <meta property="og:title" content="${escape(page.shareTitle || page.title)}">
+  <meta property="og:description" content="${escape(page.shareDescription || page.description)}">
+  <meta property="og:image" content="${escape(shareImage)}">
+  <meta property="og:image:type" content="image/jpeg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="${escape(shareImageAlt)}">
+  <meta name="twitter:card" content="summary_large_image">
   <meta name="theme-color" content="#101e34">
+  <link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48" type="image/x-icon">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png" sizes="180x180">
   <link rel="stylesheet" href="/assets/site.css">
   <script src="/assets/site.js" defer></script>
 </head>
