@@ -29,6 +29,11 @@ const brand = `<a class="brand" href="/" aria-label="${business} home">
 </a>`;
 const arrow = '<svg class="action-arrow" aria-hidden="true" viewBox="0 0 24 24" fill="none"><path d="M4.5 12h14m-5-5.5L19 12l-5.5 5.5" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 const button = (href, label, kind = '') => `<a class="button ${kind}" href="${href}">${label} ${arrow}</a>`;
+const serviceAreas = [
+  { state: 'Texas', path: '/texas/', places: 'Houston, Dallas, and Austin' },
+  { state: 'Alabama', path: '/alabama/', places: 'Mobile, Baldwin, Washington, and Escambia counties' },
+  { state: 'Florida', path: '/florida/', places: 'Pensacola, Panama City, and Destin' }
+];
 
 const pages = {
   '/': {
@@ -97,6 +102,14 @@ const pages = {
       <div class="shell resource-link"><a class="text-link" href="/#seller-resources">Still deciding? Get the seller prep guide ${arrow}</a></div>
       ${contactBand()}
     `
+  },
+  '/areas-we-serve/': {
+    title: 'Areas We Serve | Home Buyers CO',
+    description: 'Explore the areas Home Buyers CO serves in Texas, Alabama, and Florida, and ask Chris about your property.',
+    body: `${pageIntro('Areas we serve', 'Let’s talk about your property.', 'Start with the state or share your address so Chris can confirm whether he can help.')}
+      <section class="section types"><div class="shell"><div class="section-heading"><h2>Explore by state.</h2></div><ul class="type-grid">
+        ${serviceAreas.map(({ state, path, places }) => `<li><h3><a class="text-link" href="${path}">${state} ${arrow}</a></h3><p>${places}</p></li>`).join('')}
+      </ul></div></section>${contactBand()}`
   },
   '/properties/': {
     title: 'Property Showcase | Home Buyers CO',
@@ -182,6 +195,18 @@ const pages = {
     `
   }
 };
+
+pages['/get-my-offer/'] = { ...pages['/contact/'] };
+pages['/contact/'].canonical = '/get-my-offer/';
+for (const { state, path, places } of serviceAreas) {
+  pages[path] = {
+    title: `Sell Your ${state} Property As-Is | Home Buyers CO`,
+    description: `Ask Home Buyers CO about a direct cash sale in ${state}.`,
+    body: `${pageIntro(state, `Selling a property in ${state}?`, `Share your address and what you know about the property. Chris can confirm whether a direct cash sale is an option.`)}
+      <section class="section shell"><div class="section-heading"><h2>Where to start.</h2><p class="lede">Tell us if your property is in ${places} or another part of ${state}. Include whether it’s vacant or occupied and any work it needs.</p></div>
+      <a class="text-link" href="/areas-we-serve/">See all service areas ${arrow}</a></section>${contactBand()}`
+  };
+}
 
 function resourceSignup() {
   return `<section class="section resource-signup" id="seller-resources" aria-labelledby="resource-title">
@@ -269,7 +294,7 @@ function layout(path, page) {
   <title>${escape(page.title)}</title>
   <meta name="description" content="${escape(page.description)}">
   ${reviewNoIndex || page.robots ? `<meta name="robots" content="${reviewNoIndex ? 'noindex, nofollow' : page.robots}">` : ''}
-  ${path === '/404/' ? '' : `<link rel="canonical" href="${origin + path}">`}
+  ${path === '/404/' ? '' : `<link rel="canonical" href="${origin + (page.canonical || path)}">`}
   <meta property="og:site_name" content="${business}">
   <meta property="og:type" content="website">
   <meta property="og:url" content="${escape(shareOrigin + path)}">
@@ -297,7 +322,7 @@ function layout(path, page) {
   <main id="main">${page.body}</main>
   <footer class="footer"><div class="shell footer-inner">${brand}
     <div><a href="${call}">${phone}</a><a href="${mail}">${email}</a></div>
-    <div><a href="/sell-your-home/">Sell your home</a><a href="/properties/">Property showcase</a><a class="photo-credits" href="/photo-credits/">Photo credits</a></div>
+    <div><a href="/sell-your-home/">Sell your home</a><a href="/properties/">Property showcase</a><a href="/areas-we-serve/">Areas we serve</a><a class="photo-credits" href="/photo-credits/">Photo credits</a></div>
   </div></footer>
 </body>
 </html>`;
@@ -332,4 +357,4 @@ await writeFile('dist/404.html', layout('/404/', {
   robots: 'noindex', body: pageIntro('Page not found', 'This page is unavailable.', '<a href="/">Return to the homepage</a>')
 }));
 await writeFile('dist/robots.txt', `User-agent: *\nAllow: /\nSitemap: ${origin}/sitemap.xml\n`);
-await writeFile('dist/sitemap.xml', `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${Object.entries(pages).filter(([, page]) => !page.robots).map(([path]) => `\n  <url><loc>${origin + path}</loc></url>`).join('')}\n</urlset>\n`);
+await writeFile('dist/sitemap.xml', `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${Object.entries(pages).filter(([, page]) => !page.robots && !page.canonical).map(([path]) => `\n  <url><loc>${origin + path}</loc></url>`).join('')}\n</urlset>\n`);

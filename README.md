@@ -69,7 +69,9 @@ The showcase renders the three illustrative entries in `content/showcase-example
 | --- | --- | --- |
 | [Live homepage](https://homebuyersco.com/) | Company identity, as-is property sales and general cash offer process | Retained the indexed URL and rewrote the copy |
 | [Live Sell Your Home page](https://homebuyersco.com/sell-your-home/) | Seller questions, eligible property types, `855-936-0175` and `info@homebuyersco.com` | Retained the page URL and indexed public contact details |
+| [Get My Offer](https://homebuyersco.com/get-my-offer/) and [Areas We Serve](https://homebuyersco.com/areas-we-serve/) | Existing offer and service-area links for Texas, Alabama, and Florida | Restored the original URLs and used the existing offer contact workflow |
 | [Original homepage purchase gallery](https://homebuyersco.com/) | Seven distinct house exteriors published under “Some Houses We Have Bought” | Original upload URLs and the purchase attribution are recorded in `content/properties.json`. No paired renovation photos were verified |
+| [Homepage](https://homebuyersco.com/) and [Sell Your Home](https://homebuyersco.com/sell-your-home/) testimonial sections | Elementor renders the seller quotes and star ratings directly in the page. Several quotes recur across pages, and the homepage shows identical wording under two names | No live review provider or original review links were found. Use the business’s verified review profile or seller-approved original quotes before publishing testimonials |
 | [A Footage of a Beautiful House](https://www.pexels.com/video/a-footage-of-a-beautiful-house-5072388/) by Curtis Adams | Homepage background footage and still frame | [Pexels license](https://www.pexels.com/license/). Preview footage edited into an eased forward-and-reverse loop |
 | Home Buyers CO roofline logo concept | Custom wordmark and architectural mark developed for this preview | Original site artwork could not be retrieved for comparison |
 

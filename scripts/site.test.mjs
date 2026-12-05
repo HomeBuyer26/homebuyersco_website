@@ -10,11 +10,11 @@ execFileSync(process.execPath, ['scripts/build.mjs'], {
 });
 
 test('generated pages serve preserved routes, metadata and valid local links', async () => {
-  const routes = ['/', '/sell-your-home/', '/properties/', '/contact/', '/seller-resources/', '/photo-credits/'];
+  const routes = ['/', '/sell-your-home/', '/properties/', '/contact/', '/get-my-offer/', '/areas-we-serve/', '/texas/', '/alabama/', '/florida/', '/seller-resources/', '/photo-credits/'];
   for (const route of routes) {
     const html = await readFile('dist' + route + 'index.html', 'utf8');
     assert.equal([...html.matchAll(/<h1>/g)].length, 1);
-    assert.ok(html.includes('href="https://homebuyersco.com' + route + '"'));
+    assert.ok(html.includes('href="https://homebuyersco.com' + (route === '/contact/' ? '/get-my-offer/' : route) + '"'));
     assert.ok(html.includes('property="og:image" content="https://homebuyersco.com/assets/share-homebuyersco.jpg"'));
     assert.match(html, /rel="icon" href="\/favicon\.ico\?v=[0-9a-f]{10}"/);
     assert.ok(html.includes('tel:+18559360175'));
