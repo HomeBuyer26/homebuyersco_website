@@ -16,7 +16,6 @@ const shareImage = shareOrigin + '/assets/share-homebuyersco.jpg';
 const shareImageAlt = 'Home Buyers Co. and Sell your house as-is, over a house exterior';
 const faviconVersion = createHash('sha256').update(await readFile('public/favicon.ico')).digest('hex').slice(0, 10);
 const properties = JSON.parse(await readFile('content/properties.json', 'utf8'));
-const examples = JSON.parse(await readFile('content/showcase-examples.json', 'utf8'));
 const escape = (value) => String(value).replace(/[&<>"']/g, (c) => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
 })[c]);
@@ -61,12 +60,15 @@ const pages = {
       ${conditions()}
       <section class="section showcase-feature" id="showcase">
         <div class="shell">
-          <div class="showcase-copy"><p class="eyebrow">Before &amp; after example</p><h2>See the potential.</h2></div>
-          ${renovation()}
+          <div class="showcase-copy"><p class="eyebrow">Past purchases</p><h2>Homes we’ve bought.</h2></div>
+          <a class="purchase-feature" href="/properties/">
+            <img src="${escape(properties[0].image)}" alt="${escape(properties[0].alt)}" loading="lazy" width="1280" height="850">
+            <span>Explore the property gallery ${arrow}</span>
+          </a>
         </div>
       </section>
       <section class="about-chris">
-        <img src="/assets/front-porch.jpg" alt="" loading="lazy" width="1000" height="667">
+        <img src="/assets/purchase-03.jpg" alt="" loading="lazy" width="1280" height="850">
         <div class="shell chris-note">
           <div><h2>Meet Chris.</h2>
             <p>Tell him what’s holding up the sale. He’ll let you know if a direct cash offer could work for your property.</p>
@@ -98,29 +100,21 @@ const pages = {
   },
   '/properties/': {
     title: 'Property Showcase | Home Buyers CO',
-    description: 'Explore the Home Buyers CO property showcase and learn about the types of properties Chris considers.',
-    robots: properties.length ? '' : 'noindex,follow',
-    body: properties.length
-      ? `${pageIntro('Property showcase', 'Properties Chris has bought.', 'See past purchases by Home Buyers CO.')}
+    description: 'Explore a gallery of homes Home Buyers CO has purchased.',
+    body: `${pageIntro('Property showcase', 'Homes we’ve bought.', 'See a selection of houses from the Home Buyers CO purchase gallery.')}
         <section class="section shell" aria-label="Past purchases"><div class="property-grid">${properties.map(propertyCard).join('')}</div></section>${contactBand()}`
-      : `<section class="page-intro showcase-intro"><div class="shell"><p class="eyebrow">Property showcase</p>
-          <h1>See the possibilities.</h1><p class="lede">Three sample listings with illustrative photos show how Chris’s property stories could look.</p>
-        </div></section>
-        <section class="section shell example-showcase" aria-label="Example listings"><div class="example-grid">${examples.map(exampleCard).join('')}</div></section>
-        ${contactBand()}`
   },
   '/photo-credits/': {
     title: 'Photo Credits | Home Buyers CO',
     description: 'Image credits and licenses for Home Buyers CO.',
     robots: 'noindex,follow',
     body: `
-      ${pageIntro('Home Buyers CO', 'Photo credits.', 'Sources and licenses for the preview photography.')}
+      ${pageIntro('Home Buyers CO', 'Photo credits.', 'Sources for the photography and video on this site.')}
       <div class="section shell credit-list">
-        <h2>Before and after photographs</h2>
-        <p>The comparison uses photographs by <a href="https://commons.wikimedia.org/wiki/File:El_Cielito_Springs,_Santa_Barbara_by_Michael_E._Arth_-_Before_%26_After.jpg">Michael E. Arth</a>, cropped into two images and shared under <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>.</p>
-        <h2>Example listings</h2>
-        <ul>${examples.map((item) => `<li><a href="${escape(item.source)}">${escape(item.type)} photo by ${escape(item.photographer)}</a></li>`).join('')}</ul>
-        <p>The example listing photos are used under the <a href="https://www.pexels.com/license/">Pexels license</a>.</p>
+        <h2>Purchase gallery</h2>
+        <p>Home Buyers CO originally published these photos in its “Some Houses We Have Bought” gallery.</p>
+        <h2>Homepage footage</h2>
+        <p>The video and its still are by <a href="https://www.pexels.com/video/a-footage-of-a-beautiful-house-5072388/">Curtis Adams</a> and are used under the <a href="https://www.pexels.com/license/">Pexels license</a>.</p>
       </div>`
   },
   '/seller-resources/': {
@@ -212,16 +206,6 @@ function resourceSignup() {
   </section>`;
 }
 
-function renovation() {
-  return `<figure class="comparison" data-comparison>
-    <div class="comparison-photos">
-      <div data-shot="before"><img src="/assets/renovation-before.jpg" alt="Before renovation, a paved patio and outdoor seating below the porch" loading="lazy"><span class="shot-label">Before</span></div>
-      <div data-shot="after"><img src="/assets/renovation-after.jpg" alt="After renovation, a natural-style pool and stone landscaping below the same porch" loading="lazy"><span class="shot-label">After</span></div>
-      <button class="comparison-next" type="button" aria-label="Show after photo" hidden><svg aria-hidden="true" viewBox="0 0 24 24" fill="none"><path d="m9 5 7 7-7 7" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"/></svg></button>
-    </div>
-  </figure>`;
-}
-
 function conditions() {
   return `<section class="section condition-section" id="property-types" aria-labelledby="conditions-title">
     <div class="shell">
@@ -239,18 +223,6 @@ function conditions() {
       ${button('/contact/', 'Get an offer', 'condition-cta')}
     </div>
   </section>`;
-}
-
-function exampleCard(example) {
-  return `<article class="example-card">
-    <div class="example-visual"><img src="${escape(example.image)}" alt="${escape(example.alt)}" width="900" height="630" loading="lazy"></div>
-    <div class="example-body">
-      <p class="eyebrow">${escape(example.type)}</p>
-      <h2>${escape(example.title)}</h2>
-      <p>${escape(example.description)}</p>
-      <details class="example-details"><summary>View example details</summary><p>${escape(example.details)}</p></details>
-    </div>
-  </article>`;
 }
 
 function steps() {
@@ -278,13 +250,13 @@ function contactBand() {
 }
 
 function propertyCard(property) {
-  const { title, location, description, image, alt, source, verification } = property;
-  if (![title, location, description, alt, verification].every((v) => typeof v === 'string' && v.trim())
+  const { title, description, image, alt, source, imageSource, verification } = property;
+  if (![title, description, alt, verification].every((value) => typeof value === 'string' && value.trim())
       || !/^\/assets\/[a-z0-9-]+\.(jpg|webp|png)$/.test(image)
-      || typeof source !== 'string' || !source.trim()) {
+      || source !== origin + '/' || !imageSource?.startsWith(origin + '/wp-content/uploads/')) {
     throw new Error('Each showcase entry requires photo provenance, purchase verification and accessible copy.');
   }
-  return `<article class="property-card"><img src="${escape(image)}" alt="${escape(alt)}" loading="lazy"><div><p class="eyebrow">${escape(location)}</p><h3>${escape(title)}</h3><p>${escape(description)}</p></div></article>`;
+  return `<article class="property-card"><img src="${escape(image)}" alt="${escape(alt)}" loading="lazy"><div><h2>${escape(title)}</h2><p>${escape(description)}</p></div></article>`;
 }
 
 function layout(path, page) {
@@ -348,7 +320,7 @@ export default {
 };
 `);
 }
-for (const property of [...properties, ...examples]) await readFile(join('dist', property.image));
+for (const property of properties) await readFile(join('dist', property.image));
 for (const [path, page] of Object.entries(pages)) {
   const directory = join('dist', path);
   await mkdir(directory, { recursive: true });

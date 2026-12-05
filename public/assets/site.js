@@ -62,53 +62,6 @@ if (heroVideo) {
   }
 }
 
-const comparison = document.querySelector('[data-comparison]');
-
-if (comparison) {
-  const next = comparison.querySelector('.comparison-next');
-  const photos = Array.from(comparison.querySelectorAll('[data-shot]'));
-  const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
-  let inView = false;
-  let pointerOver = false;
-  let timer;
-
-  const showPhoto = (side) => {
-    comparison.dataset.active = side;
-    for (const photo of photos) photo.setAttribute('aria-hidden', String(photo.dataset.shot !== side));
-    next.setAttribute('aria-label', side === 'before' ? 'Show after photo' : 'Show before photo');
-  };
-  const advance = () => showPhoto(comparison.dataset.active === 'before' ? 'after' : 'before');
-  const syncTimer = () => {
-    clearInterval(timer);
-    if (inView && !motion.matches && !document.hidden && !pointerOver && !comparison.contains(document.activeElement)) {
-      timer = setInterval(advance, 5000);
-    }
-  };
-
-  showPhoto('before');
-  next.hidden = false;
-  next.addEventListener('click', advance);
-  comparison.addEventListener('pointerenter', (event) => {
-    if (event.pointerType !== 'mouse') return;
-    pointerOver = true;
-    syncTimer();
-  });
-  comparison.addEventListener('pointerleave', () => {
-    pointerOver = false;
-    syncTimer();
-  });
-  comparison.addEventListener('focusin', syncTimer);
-  comparison.addEventListener('focusout', () => setTimeout(syncTimer, 0));
-  motion.addEventListener('change', syncTimer);
-  document.addEventListener('visibilitychange', syncTimer);
-  if ('IntersectionObserver' in window) {
-    new IntersectionObserver(([entry]) => {
-      inView = entry.intersectionRatio >= 0.5;
-      syncTimer();
-    }, { threshold: 0.5 }).observe(comparison.querySelector('.comparison-photos'));
-  }
-}
-
 const propertyNav = document.querySelector('.header a[href="/#property-types"]');
 
 if (propertyNav && window.location.pathname === '/') {

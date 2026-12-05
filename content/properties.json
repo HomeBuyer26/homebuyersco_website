@@ -1,1 +1,65 @@
-[]
+[
+  {
+    "title": "Porch-front bungalow",
+    "description": "A bungalow with a shaded front porch and lawn.",
+    "image": "/assets/purchase-07.jpg",
+    "alt": "Light-colored bungalow with a lawn, covered porch, and palm trees",
+    "source": "https://homebuyersco.com/",
+    "imageSource": "https://homebuyersco.com/wp-content/uploads/2025/09/IMG_0049-2-scaled.jpeg",
+    "verification": "Published in the Home Buyers CO homepage gallery headed “Some Houses We Have Bought.”"
+  },
+  {
+    "title": "Brick ranch",
+    "description": "A low brick ranch with a broad front yard.",
+    "image": "/assets/purchase-03.jpg",
+    "alt": "Long single-story brick house with mature trees and a large yard",
+    "source": "https://homebuyersco.com/",
+    "imageSource": "https://homebuyersco.com/wp-content/uploads/2025/09/IMG_1398-scaled.jpeg",
+    "verification": "Published in the Home Buyers CO homepage gallery headed “Some Houses We Have Bought.”"
+  },
+  {
+    "title": "Raised home with a deck",
+    "description": "A raised home with an exterior staircase and wraparound deck.",
+    "image": "/assets/purchase-10.jpg",
+    "alt": "Elevated wood-sided house with wraparound decking and exterior stairs",
+    "source": "https://homebuyersco.com/",
+    "imageSource": "https://homebuyersco.com/wp-content/uploads/2025/09/IMG_0687-scaled.jpeg",
+    "verification": "Published in the Home Buyers CO homepage gallery headed “Some Houses We Have Bought.”"
+  },
+  {
+    "title": "Two-story home",
+    "description": "A wood-sided two-story home with an open yard.",
+    "image": "/assets/purchase-02.jpg",
+    "alt": "Wood-sided two-story property with a large tree and an open area in front",
+    "source": "https://homebuyersco.com/",
+    "imageSource": "https://homebuyersco.com/wp-content/uploads/2025/09/IMG_2051-1-scaled.jpeg",
+    "verification": "Published in the Home Buyers CO homepage gallery headed “Some Houses We Have Bought.”"
+  },
+  {
+    "title": "Single-story home",
+    "description": "A single-story home with a small covered entry.",
+    "image": "/assets/purchase-04.jpg",
+    "alt": "Single-story house with a gabled entry, front steps, and walkway",
+    "source": "https://homebuyersco.com/",
+    "imageSource": "https://homebuyersco.com/wp-content/uploads/2025/09/IMG_1786-scaled.jpeg",
+    "verification": "Published in the Home Buyers CO homepage gallery headed “Some Houses We Have Bought.”"
+  },
+  {
+    "title": "Home with blue shutters",
+    "description": "A single-story house with blue shutters and a front walkway.",
+    "image": "/assets/purchase-06.jpg",
+    "alt": "White single-story house with blue shutters and a front walkway",
+    "source": "https://homebuyersco.com/",
+    "imageSource": "https://homebuyersco.com/wp-content/uploads/2025/09/IMG_0819-scaled.jpeg",
+    "verification": "Published in the Home Buyers CO homepage gallery headed “Some Houses We Have Bought.”"
+  },
+  {
+    "title": "Home with a screened porch",
+    "description": "A long single-story home shown from its yard.",
+    "image": "/assets/purchase-05.jpg",
+    "alt": "Single-story gray-blue house with a screened porch and green lawn",
+    "source": "https://homebuyersco.com/",
+    "imageSource": "https://homebuyersco.com/wp-content/uploads/2025/09/IMG_0526-1-scaled.jpeg",
+    "verification": "Published in the Home Buyers CO homepage gallery headed “Some Houses We Have Bought.”"
+  }
+]

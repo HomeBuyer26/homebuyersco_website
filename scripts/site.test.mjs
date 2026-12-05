@@ -32,9 +32,7 @@ test('generated pages serve preserved routes, metadata and valid local links', a
   assert.ok(home.includes('>Get an offer '));
   assert.match(home, /Get a cash offer <svg class="action-arrow"/);
   assert.ok(home.includes('data-src="/assets/neighborhood-loop.mp4"'));
-  assert.ok(home.includes('data-shot="before"'));
-  assert.ok(home.includes('data-shot="after"'));
-  assert.ok(home.includes('class="comparison-next"'));
+  assert.match(home, /class="purchase-feature" href="\/properties\/"/);
   assert.ok(home.includes('id="conditions-title"'));
   assert.ok(!home.includes('<figcaption>'));
   assert.ok(!home.includes('Pause background video'));
@@ -45,15 +43,15 @@ test('generated pages serve preserved routes, metadata and valid local links', a
   }
   const showcase = await readFile('dist/properties/index.html', 'utf8');
   const inventory = JSON.parse(await readFile('content/properties.json', 'utf8'));
-  if (!inventory.length) {
-    assert.ok(showcase.includes('noindex,follow'));
-    assert.equal([...showcase.matchAll(/class="example-card"/g)].length, 3);
-    assert.ok(showcase.includes('sample listings'));
-    assert.ok(!(await readFile('dist/sitemap.xml', 'utf8')).includes('/properties/'));
+  assert.equal([...showcase.matchAll(/class="property-card"/g)].length, 7);
+  for (const property of inventory) {
+    assert.ok(showcase.includes(property.image));
+    assert.match(property.imageSource, /^https:\/\/homebuyersco\.com\/wp-content\/uploads\//);
   }
+  assert.doesNotMatch(showcase, /sample listings|listing-cottage/);
+  assert.ok((await readFile('dist/sitemap.xml', 'utf8')).includes('/properties/'));
   const credits = await readFile('dist/photo-credits/index.html', 'utf8');
-  assert.ok(credits.includes('Michael E. Arth'));
-  assert.ok(credits.includes('CC BY-SA 4.0'));
+  assert.ok(credits.includes('Some Houses We Have Bought'));
 });
 
 test('review builds add search indexing directives', async () => {

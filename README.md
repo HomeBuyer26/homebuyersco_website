@@ -59,7 +59,7 @@ Redeploy after adding the variables. Use a test inbox you control to verify inbo
 
 ## Add a verified purchase
 
-Add approved local photos under `public/assets/` and list each property in `content/properties.json`. Required fields are `title`, `location`, `description`, `image` (for example `/assets/property-name.webp`), `alt`, `source`, and `verification`. Use only public source URLs or non-sensitive source references. Keep addresses and seller information private unless approved for publication. Record who confirmed that Chris purchased the property in a private source record and use only a non-sensitive reference in this public repository.
+Add approved local photos under `public/assets/` and list each property in `content/properties.json`. Required fields are `title`, `description`, `image` (for example `/assets/property-name.webp`), `alt`, `source`, `imageSource`, and `verification`. Use only public source URLs or non-sensitive source references. Keep addresses and seller information private unless approved for publication. Record who confirmed that Chris purchased the property in a private source record and use only a non-sensitive reference in this public repository.
 
 The showcase renders the three illustrative entries in `content/showcase-examples.json` until a verified purchase is added. Each photo’s photographer and source are recorded with the example and linked from the site’s Photo credits page.
 
@@ -69,10 +69,8 @@ The showcase renders the three illustrative entries in `content/showcase-example
 | --- | --- | --- |
 | [Live homepage](https://homebuyersco.com/) | Company identity, as-is property sales and general cash offer process | Retained the indexed URL and rewrote the copy |
 | [Live Sell Your Home page](https://homebuyersco.com/sell-your-home/) | Seller questions, eligible property types, `855-936-0175` and `info@homebuyersco.com` | Retained the page URL and indexed public contact details |
-| Live page source, robots file, sitemap and image search | Direct retrieval failed in the working environment. Image search produced no matching source images. | Other legacy URLs and purchase photography remain unverified |
+| [Original homepage purchase gallery](https://homebuyersco.com/) | Seven distinct house exteriors published under “Some Houses We Have Bought” | Original upload URLs and the purchase attribution are recorded in `content/properties.json`. No paired renovation photos were verified |
 | [A Footage of a Beautiful House](https://www.pexels.com/video/a-footage-of-a-beautiful-house-5072388/) by Curtis Adams | Homepage background footage and still frame | [Pexels license](https://www.pexels.com/license/). Preview footage edited into an eased forward-and-reverse loop |
-| [Charming Traditional House with Front Porch and Garden](https://www.pexels.com/photo/charming-traditional-house-with-front-porch-and-garden-34625611/) by Makayla Asuncion | Property types section photography | [Pexels license](https://www.pexels.com/license/). Preview photograph |
-| [El Cielito Springs, Santa Barbara](https://commons.wikimedia.org/wiki/File:El_Cielito_Springs,_Santa_Barbara_by_Michael_E._Arth_-_Before_%26_After.jpg) by Michael E. Arth | Before and after of the same property, cropped into two files | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). Credited preview example, excluded from Chris’s purchase showcase |
 | Home Buyers CO roofline logo concept | Custom wordmark and architectural mark developed for this preview | Original site artwork could not be retrieved for comparison |
 
 The public indexed copy was used to verify what the business publishes. Testimonials, transaction counts, nationwide coverage, turnaround times, cost figures and guarantees were left out pending verification.
