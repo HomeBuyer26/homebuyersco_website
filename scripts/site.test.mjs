@@ -16,11 +16,12 @@ test('generated pages serve preserved routes, metadata and valid local links', a
     assert.equal([...html.matchAll(/<h1>/g)].length, 1);
     assert.ok(html.includes('href="https://homebuyersco.com' + route + '"'));
     assert.ok(html.includes('property="og:image" content="https://homebuyersco.com/assets/share-homebuyersco.jpg"'));
-    assert.ok(html.includes('rel="icon" href="/favicon.ico"'));
+    assert.match(html, /rel="icon" href="\/favicon\.ico\?v=[0-9a-f]{10}"/);
     assert.ok(html.includes('tel:+18559360175'));
     assert.ok(html.includes('mailto:info@homebuyersco.com'));
     for (const [, url] of html.matchAll(/(?:href|src)="(\/[^"]*)"/g)) {
-      const [path, fragment] = url.split('#');
+      const { pathname: path, hash } = new URL(url, 'https://homebuyersco.com');
+      const fragment = hash.slice(1);
       const target = 'dist' + (path.endsWith('/') ? path + 'index.html' : path);
       assert.ok(statSync(target).isFile(), target);
       if (fragment) assert.ok((await readFile(target, 'utf8')).includes('id="' + fragment + '"'));
