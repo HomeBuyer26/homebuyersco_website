@@ -4,23 +4,53 @@ Replacement website for Home Buyers CO. The source builds to a static site and n
 
 ```sh
 node scripts/build.mjs
-node --test scripts/site.test.mjs
+node --test scripts/*.test.mjs
 python3 -m http.server 8765 --bind 127.0.0.1 --directory dist
 ```
 
 Open http://127.0.0.1:8765/ to review locally.
 
-## Private Cloudflare review
+## Cloudflare review link
 
-Use the separate Home Buyers CO Cloudflare account and project. For Cloudflare Pages the build command is `node scripts/build.mjs` and the output directory is `dist`. The repository’s `main` branch contains the site code. Disable production auto-deploys and use a review branch for the preview. Before building the review branch, enable Cloudflare Access for the preview hostnames and allow only the approved reviewers. Check the branch alias and immutable deployment URL in a signed-out session. Unauthenticated viewers should see the access gate. Keep the production `pages.dev` hostname free of the review build and leave custom domains and DNS alone. The repository is public, so keep credentials, private photos and personal data outside it.
+In the Home Buyers CO Cloudflare account, open **Workers & Pages → Create application → Pages → Import an existing Git repository**. Authorize GitHub for `HomeBuyer26/homebuyersco_website` and use the following build settings.
 
-[Cloudflare Pages preview access](https://developers.cloudflare.com/pages/configuration/preview-deployments/#customize-preview-deployments-access)
+| Setting | Value |
+| --- | --- |
+| Project name | `homebuyersco-review`, if available |
+| Framework preset | None |
+| Branch | `main` |
+| Root directory | Leave blank |
+| Build command | `node scripts/build.mjs` |
+| Output directory | `dist` |
+| Environment variable | `REVIEW_NOINDEX=1` |
+
+Use the project's assigned `*.pages.dev` URL to share the build. Anyone with the URL can open it. The review setting asks search engines to skip indexing. Leave Cloudflare Access off for this review and leave custom domains and DNS alone. The signup endpoint is a Pages Function in the same project.
+
+[Cloudflare Pages GitHub integration](https://developers.cloudflare.com/pages/configuration/git-integration/github-integration/)
 
 ## Inquiries
 
-The contact page uses the existing published business phone and inbox. Its form builds an email draft on the visitor’s device. The visitor reviews and sends it through their email app. The site has no submission endpoint, database, or email service connection.
+The cash-offer contact page uses the existing published business phone and inbox. Its form builds an email draft on the visitor’s device. The visitor reviews and sends it through their email app.
 
-To enable server-side submissions, connect the Home Buyers CO Supabase project and confirm the lead destination and retention requirements. Use a server-only database credential, private lead storage with row-level security and no public read or insert permissions, and server-side validation and abuse protection. Add Resend notifications after the sender and recipient are verified. Confirm database persistence separately from notification delivery before enabling the submit button.
+## Seller prep guide email signup
+
+The homepage offers a one-time email with links to the prep, property details and comparing-offers checklists. Visitors can also read the complete guide online. The signup records consent and delivery acceptance in Supabase. It does not enroll the visitor in a marketing sequence.
+
+1. Create or select the Home Buyers CO Supabase project and run [the signup SQL](supabase/seller-resource-signups.sql) in its SQL Editor. It grants access to the backend role only.
+2. In Resend, verify an approved sending domain and create a sending API key. Use a separate sending domain if the existing domain's DNS must stay untouched.
+3. In the Cloudflare Pages project, open **Settings → Variables and Secrets**. Add the values to the environment that serves the review link. The primary `pages.dev` project URL uses the Production environment.
+
+| Name | Type | Value |
+| --- | --- | --- |
+| `SUPABASE_URL` | Text | Supabase project URL |
+| `SUPABASE_SECRET_KEY` | Secret | Supabase backend key beginning with `sb_secret_` |
+| `RESEND_API_KEY` | Secret | Resend sending API key |
+| `RESOURCE_FROM_EMAIL` | Text | An address on the verified sender domain, optionally with the display name |
+| `RESOURCE_SITE_URL` | Text | The assigned HTTPS `pages.dev` review URL |
+
+Redeploy after adding the variables. Use a test inbox you control to verify inbox delivery, the `seller_resource_signups` row, and the guide links. A provider acceptance receipt can be checked in Supabase and Resend. Before configuration, the form offers the online guide as a fallback. Keep service keys out of GitHub and client code.
+
+[Pages variables and secrets](https://developers.cloudflare.com/pages/configuration/build-configuration/#environment-variables) · [Supabase API keys](https://supabase.com/docs/guides/api/api-keys) · [Resend sender domains](https://resend.com/docs/dashboard/domains/introduction)
 
 ## Add a verified purchase
 

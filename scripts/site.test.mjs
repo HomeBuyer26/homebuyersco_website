@@ -5,10 +5,12 @@ import { execFileSync } from 'node:child_process';
 import { test } from 'node:test';
 import { runInNewContext } from 'node:vm';
 
-execFileSync(process.execPath, ['scripts/build.mjs']);
+execFileSync(process.execPath, ['scripts/build.mjs'], {
+  env: { ...process.env, REVIEW_NOINDEX: '0' }
+});
 
 test('generated pages serve preserved routes, metadata and valid local links', async () => {
-  const routes = ['/', '/sell-your-home/', '/properties/', '/contact/'];
+  const routes = ['/', '/sell-your-home/', '/properties/', '/contact/', '/seller-resources/'];
   for (const route of routes) {
     const html = await readFile('dist' + route + 'index.html', 'utf8');
     assert.equal([...html.matchAll(/<h1>/g)].length, 1);
@@ -27,11 +29,30 @@ test('generated pages serve preserved routes, metadata and valid local links', a
   assert.ok(home.includes('data-src="/assets/neighborhood.mp4"'));
   assert.ok(home.includes('data-shot="before"'));
   assert.ok(home.includes('data-shot="after"'));
+  assert.ok(home.includes('Not ready to sell yet?'));
+  const guide = await readFile('dist/seller-resources/index.html', 'utf8');
+  for (const fragment of ['get-ready', 'property-details', 'compare-offers']) {
+    assert.ok(guide.includes('id="' + fragment + '"'));
+  }
   const showcase = await readFile('dist/properties/index.html', 'utf8');
   const inventory = JSON.parse(await readFile('content/properties.json', 'utf8'));
   if (!inventory.length) {
     assert.ok(showcase.includes('noindex,follow'));
     assert.ok(!(await readFile('dist/sitemap.xml', 'utf8')).includes('/properties/'));
+  }
+});
+
+test('review builds add search indexing directives', async () => {
+  execFileSync(process.execPath, ['scripts/build.mjs'], {
+    env: { ...process.env, REVIEW_NOINDEX: '1' }
+  });
+  try {
+    assert.match(await readFile('dist/index.html', 'utf8'), /name="robots" content="noindex, nofollow"/);
+    assert.match(await readFile('dist/_headers', 'utf8'), /X-Robots-Tag: noindex, nofollow/);
+  } finally {
+    execFileSync(process.execPath, ['scripts/build.mjs'], {
+      env: { ...process.env, REVIEW_NOINDEX: '0' }
+    });
   }
 });
 

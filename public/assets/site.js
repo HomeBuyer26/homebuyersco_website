@@ -89,3 +89,38 @@ if (comparison) {
   controls.hidden = false;
   for (const button of buttons) button.addEventListener('click', () => showPhoto(button.dataset.view));
 }
+
+const resources = document.querySelector('#resource-signup');
+
+if (resources) {
+  const submit = resources.querySelector('button[type="submit"]');
+  const status = resources.querySelector('[role="status"]');
+  resources.hidden = false;
+
+  resources.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const data = new FormData(resources);
+    submit.disabled = true;
+    status.textContent = 'Requesting your guide…';
+
+    try {
+      const response = await fetch('/api/seller-resources', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: data.get('email'), consent: true, website: data.get('website') }),
+        signal: AbortSignal.timeout(28000)
+      });
+      const result = await response.json();
+      if (response.ok && result.status === 'ready') {
+        status.textContent = 'Check your inbox for the guide. You can also read it below.';
+        resources.reset();
+      } else {
+        status.textContent = result.error || 'Email signup is unavailable. You can read the guide below.';
+      }
+    } catch {
+      status.textContent = 'Email signup is unavailable. You can read the guide below.';
+    } finally {
+      submit.disabled = false;
+    }
+  });
+}

@@ -1,4 +1,4 @@
-import { cp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { appendFile, cp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
 const business = 'Home Buyers CO';
@@ -7,6 +7,7 @@ const phone = '855-936-0175';
 const call = 'tel:+18559360175';
 const email = 'info@homebuyersco.com';
 const mail = 'mailto:' + email;
+const reviewNoIndex = process.env.REVIEW_NOINDEX === '1';
 const properties = JSON.parse(await readFile('content/properties.json', 'utf8'));
 const escape = (value) => String(value).replace(/[&<>"']/g, (c) => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
@@ -59,6 +60,7 @@ const pages = {
           <div><p class="lede">Tell Chris what you own, what’s holding up the sale and when you’d like to move on. He’ll let you know whether a direct cash sale is a fit.</p><a class="text-link" href="${call}">Call ${phone} ${arrow}</a></div>
         </div>
       </section>
+      ${resourceSignup()}
       ${contactBand()}
     `
   },
@@ -77,6 +79,7 @@ const pages = {
           <details><summary>What happens if I accept an offer?</summary><p>You review and sign a purchase agreement, then work with the buyer and title company on the closing date and paperwork.</p></details>
         </div>
       </section>
+      <div class="shell resource-link"><a class="text-link" href="/#seller-resources">Still deciding? Get the seller prep guide ${arrow}</a></div>
       ${contactBand()}
     `
   },
@@ -90,6 +93,44 @@ const pages = {
         ${properties.length ? `<div class="property-grid">${properties.map(propertyCard).join('')}</div>` : `
         <div class="empty-showcase"><h2>Purchase stories are coming.</h2><p>Check back for photos and details of past purchases.</p><a class="text-link" href="/#property-types">See what we buy ${arrow}</a></div>`}
       </section>
+      ${contactBand()}
+    `
+  },
+  '/seller-resources/': {
+    title: 'Seller Prep Guide | Home Buyers CO',
+    description: 'A simple checklist for preparing to sell a house, gathering property details and comparing cash offers.',
+    body: `
+      ${pageIntro('Seller prep guide', 'Get ready to sell on your timeline.', 'Start with what you already know about the house. Use these checklists to decide what to gather and what to ask.')}
+      <div class="section shell resource-guide">
+        <nav aria-label="In this guide">
+          <a href="#get-ready">Get ready to sell</a><a href="#property-details">Gather property details</a><a href="#compare-offers">Compare cash offers</a>
+        </nav>
+        <section id="get-ready"><h2>Get ready to sell.</h2>
+          <ul>
+            <li>Write down when you’d ideally move, when you could hand over the keys, and what you still need to sort out.</li>
+            <li>Find your recent property tax bill, mortgage statement if applicable, and any HOA information or lease agreements.</li>
+            <li>Make a short list of known repairs and recent improvements. Take current photos so you can describe the condition clearly.</li>
+            <li>Before paying for major work, ask prospective buyers how the current condition affects their offer.</li>
+            <li>Identify any co-owners and anyone who may need to be involved in the decision.</li>
+          </ul>
+        </section>
+        <section id="property-details"><h2>Gather the property details.</h2>
+          <ul>
+            <li>Start with the address, property type, number of bedrooms and bathrooms, and whether it’s vacant or occupied.</li>
+            <li>Note the approximate age of the roof, heating and cooling, and other major systems, if you know it.</li>
+            <li>Include issues a buyer will need to see, such as leaks, unfinished work or damage.</li>
+            <li>Keep mortgage account numbers and other private documents out of an initial inquiry.</li>
+          </ul>
+        </section>
+        <section id="compare-offers"><h2>Compare cash offers.</h2>
+          <ul>
+            <li>Ask for the price and terms in writing. Ask who pays which closing costs and what could change the price.</li>
+            <li>Ask who will buy the property, who handles closing and what inspections or other conditions apply.</li>
+            <li>Compare your estimated proceeds after costs, along with the time each option gives you to move.</li>
+            <li>Ask whether the buyer can transfer the contract and what happens if either side needs to cancel.</li>
+          </ul>
+        </section>
+      </div>
       ${contactBand()}
     `
   },
@@ -120,6 +161,29 @@ const pages = {
     `
   }
 };
+
+function resourceSignup() {
+  return `<section class="section resource-signup" id="seller-resources" aria-labelledby="resource-title">
+    <div class="shell resource-layout">
+      <div><p class="eyebrow">Free seller prep guide</p><h2 id="resource-title">Not ready to sell yet?</h2>
+        <p class="lede">Get a checklist for what to gather, what to fix or leave as-is, and what to ask before you accept an offer.</p>
+      </div>
+      <div class="resource-panel">
+        <form id="resource-signup" aria-describedby="resource-consent" hidden>
+          <label for="resource-email">Email address</label>
+          <div class="resource-fields">
+            <input id="resource-email" type="email" name="email" placeholder="you@example.com" autocomplete="email" maxlength="254" required>
+            <button class="button" type="submit">Email me the guide ${arrow}</button>
+          </div>
+          <div class="resource-trap" aria-hidden="true"><label>Leave this blank<input name="website" tabindex="-1" autocomplete="off"></label></div>
+          <p id="resource-consent">By signing up, you’re asking Home Buyers CO to email you this guide one time.</p>
+          <p class="form-status" role="status"></p>
+        </form>
+        <a class="text-link" href="/seller-resources/">Read the guide online ${arrow}</a>
+      </div>
+    </div>
+  </section>`;
+}
 
 function renovation() {
   return `<figure class="comparison" data-comparison>
@@ -178,7 +242,7 @@ function layout(path, page) {
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>${escape(page.title)}</title>
   <meta name="description" content="${escape(page.description)}">
-  ${page.robots ? `<meta name="robots" content="${page.robots}">` : ''}
+  ${reviewNoIndex || page.robots ? `<meta name="robots" content="${reviewNoIndex ? 'noindex, nofollow' : page.robots}">` : ''}
   ${path === '/404/' ? '' : `<link rel="canonical" href="${origin + path}">`}
   <meta property="og:site_name" content="${business}">
   <meta property="og:title" content="${escape(page.title)}">
@@ -206,6 +270,7 @@ function layout(path, page) {
 await rm('dist', { recursive: true, force: true });
 await mkdir('dist', { recursive: true });
 await cp('public', 'dist', { recursive: true });
+if (reviewNoIndex) await appendFile('dist/_headers', '  X-Robots-Tag: noindex, nofollow\n');
 for (const property of properties) await readFile(join('dist', property.image));
 for (const [path, page] of Object.entries(pages)) {
   const directory = join('dist', path);
