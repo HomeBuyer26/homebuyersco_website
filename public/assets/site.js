@@ -75,6 +75,29 @@ if (propertyNav && window.location.pathname === '/') {
 
 const resources = document.querySelector('#resource-signup');
 
+const gallery = document.querySelector('#purchases');
+const galleryControls = document.querySelector('.gallery-controls');
+
+if (gallery && galleryControls && gallery.children.length > 1) {
+  const [previous, next] = galleryControls.querySelectorAll('button');
+  const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
+  const syncArrows = () => {
+    previous.disabled = gallery.scrollLeft < 2;
+    next.disabled = gallery.scrollLeft + gallery.clientWidth >= gallery.scrollWidth - 2;
+  };
+
+  for (const control of [previous, next]) {
+    control.addEventListener('click', () => {
+      const [first, second] = gallery.children;
+      gallery.scrollBy({ left: Number(control.dataset.galleryDirection) * (second.offsetLeft - first.offsetLeft), behavior: motion.matches ? 'instant' : 'smooth' });
+    });
+  }
+  gallery.addEventListener('scroll', syncArrows, { passive: true });
+  window.addEventListener('resize', syncArrows);
+  galleryControls.hidden = false;
+  syncArrows();
+}
+
 if (resources) {
   const submit = resources.querySelector('button[type="submit"]');
   const status = resources.querySelector('[role="status"]');

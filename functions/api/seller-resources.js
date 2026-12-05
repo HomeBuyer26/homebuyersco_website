@@ -73,7 +73,7 @@ export async function downloadGuide({ request, env }, pdfBase64) {
 
 function sellerEmail(email, from, site, download) {
   const offer = new URL('/get-my-offer/', site).href;
-  const logo = new URL('/apple-touch-icon.png', site).href;
+  const logo = new URL('/assets/home-buyers-wordmark-clean.png', site).href;
   const intro = 'Thanks for asking for the seller prep guide. If your house has been sitting on the market, or you’re just starting to think about selling, you don’t have to sort everything out at once. Here are three things you can do this week.';
   const sections = [
     {
@@ -111,7 +111,7 @@ function sellerEmail(email, from, site, download) {
     <!--[if mso]><table role="presentation" width="600" align="center"><tr><td><![endif]-->
     <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" bgcolor="#ffffff" style="max-width:600px;border:1px solid #d9e4ee;border-radius:12px;">
       <tr><td bgcolor="#163e69" style="padding:24px 24px 28px;background-color:#163e69;border-top:5px solid #f6ca45;color:#ffffff;">
-        <table role="presentation" cellspacing="0" cellpadding="0" border="0"><tr><td valign="middle"><img src="${logo}" width="38" height="38" alt="" style="display:block;border:0;border-radius:8px;"></td><td valign="middle" style="padding-left:12px;font-size:14px;font-weight:bold;letter-spacing:1px;color:#ffffff;">HOME BUYERS CO.</td></tr></table>
+        <table role="presentation" cellspacing="0" cellpadding="0" border="0"><tr><td bgcolor="#ffffff" style="padding:10px 11px;background-color:#ffffff;border-radius:5px;"><img src="${logo}" width="156" height="19" alt="Home Buyers CO" style="display:block;border:0;color:#163e69;font-size:14px;"></td></tr></table>
         <h1 style="margin:18px 0 0;font-family:Georgia,'Times New Roman',serif;font-size:32px;line-height:1.13;font-weight:normal;color:#ffffff;">Get ready to sell on your timeline.</h1>
       </td></tr>
       <tr><td bgcolor="#ffffff" style="padding:24px 24px 28px;background-color:#ffffff;font-size:16px;line-height:25px;color:#253e58;">

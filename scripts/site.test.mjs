@@ -32,7 +32,9 @@ test('generated pages serve preserved routes, metadata and valid local links', a
   assert.ok(home.includes('>Get an offer '));
   assert.match(home, /Get a cash offer <svg class="action-arrow"/);
   assert.ok(home.includes('data-src="/assets/neighborhood-loop.mp4"'));
-  assert.match(home, /class="purchase-feature" href="\/properties\/"/);
+  assert.match(home, /class="purchase-collage"/);
+  assert.match(home, /href="\/properties\/">Explore the property gallery/);
+  assert.doesNotMatch(home, /class="brand-mark"/);
   assert.ok(home.includes('id="conditions-title"'));
   assert.ok(!home.includes('<figcaption>'));
   assert.ok(!home.includes('Pause background video'));
@@ -43,6 +45,7 @@ test('generated pages serve preserved routes, metadata and valid local links', a
     assert.doesNotMatch(page, /Read the guide online|id="(?:get-ready|property-details|compare-offers)"/);
   }
   const showcase = await readFile('dist/properties/index.html', 'utf8');
+  assert.match(showcase, /aria-controls="purchases" aria-label="Next properties"/);
   const inventory = JSON.parse(await readFile('content/properties.json', 'utf8'));
   assert.equal([...showcase.matchAll(/class="property-card"/g)].length, 7);
   for (const property of inventory) {

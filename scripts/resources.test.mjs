@@ -54,7 +54,7 @@ test('registers consent, sends the requested guide, then stores the delivery rec
         assert.doesNotMatch(content, /\/seller-resources\//);
       }
       assert.match(body.html, /role="presentation"/);
-      assert.match(body.html, /https:\/\/review\.example\.com\/apple-touch-icon\.png/);
+      assert.match(body.html, /https:\/\/review\.example\.com\/assets\/home-buyers-wordmark-clean\.png/);
       assert.match(body.html, /Download the full PDF checklist/);
       download = body.html.match(/href="(https:\/\/review\.example\.com\/api\/seller-guide\?token=[a-f0-9.-]+)"/)[1];
       assert.ok(body.text.includes(download));

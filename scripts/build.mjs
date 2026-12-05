@@ -20,14 +20,10 @@ const escape = (value) => String(value).replace(/[&<>"']/g, (c) => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
 })[c]);
 const brand = `<a class="brand" href="/" aria-label="${business} home">
-  <svg class="brand-mark" aria-hidden="true" viewBox="0 0 60 52" fill="none">
-    <path class="brand-eave" d="M7 23 30 6l23 17M14 23v-4M46 23v-4" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-    <path d="M6 34h48M6 42h48" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
-    <path class="brand-pickets" d="m12 28 2.7-3.4 2.7 3.4v17H12V28Zm10.6 0 2.7-3.4 2.7 3.4v17h-5.4V28Zm10.6 0 2.7-3.4 2.7 3.4v17h-5.4V28Zm10.6 0 2.7-3.4 2.7 3.4v17h-5.4V28Z" fill="currentColor"/>
-  </svg>
-  <span class="brand-plaque"><span class="brand-wordmark"><img src="/assets/home-buyers-wordmark.png" alt="" width="728" height="220"></span></span>
+  <img src="/assets/home-buyers-wordmark-clean.png" alt="" width="620" height="74">
 </a>`;
 const arrow = '<svg class="action-arrow" aria-hidden="true" viewBox="0 0 24 24" fill="none"><path d="M4.5 12h14m-5-5.5L19 12l-5.5 5.5" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const chevron = '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none"><path d="m9 5 7 7-7 7" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 const button = (href, label, kind = '') => `<a class="button ${kind}" href="${href}">${label} ${arrow}</a>`;
 const serviceAreas = [
   { state: 'Texas', path: '/texas/', places: 'Houston, Dallas, and Austin' },
@@ -66,10 +62,8 @@ const pages = {
       <section class="section showcase-feature" id="showcase">
         <div class="shell">
           <div class="showcase-copy"><p class="eyebrow">Past purchases</p><h2>Homes we’ve bought.</h2></div>
-          <a class="purchase-feature" href="/properties/">
-            <img src="${escape(properties[0].image)}" alt="${escape(properties[0].alt)}" loading="lazy" width="1280" height="850">
-            <span>Explore the property gallery ${arrow}</span>
-          </a>
+          ${purchaseCollage()}
+          <div class="showcase-actions">${button('/properties/', 'Explore the property gallery', 'light')}</div>
         </div>
       </section>
       <section class="about-chris">
@@ -114,8 +108,17 @@ const pages = {
   '/properties/': {
     title: 'Property Showcase | Home Buyers CO',
     description: 'Explore a gallery of homes Home Buyers CO has purchased.',
-    body: `${pageIntro('Property showcase', 'Homes we’ve bought.', 'See a selection of houses from the Home Buyers CO purchase gallery.')}
-        <section class="section shell" aria-label="Past purchases"><div class="property-grid">${properties.map(propertyCard).join('')}</div></section>${contactBand()}`
+    body: `${pageIntro('Property showcase', 'Homes we’ve bought.', 'Take a look at properties from Chris Beckman’s purchase gallery.')}
+        <section class="section shell property-gallery" aria-label="Past purchases">
+          ${purchaseCollage()}
+          <div class="gallery-toolbar"><h2 id="gallery-heading">Explore the gallery.</h2>
+            <div class="gallery-controls" hidden>
+              <button type="button" data-gallery-direction="-1" aria-controls="purchases" aria-label="Previous properties">${chevron}</button>
+              <button type="button" data-gallery-direction="1" aria-controls="purchases" aria-label="Next properties">${chevron}</button>
+            </div>
+          </div>
+          <div class="property-grid" id="purchases" aria-labelledby="gallery-heading" tabindex="0">${properties.map(propertyCard).join('')}</div>
+        </section>${contactBand()}`
   },
   '/photo-credits/': {
     title: 'Photo Credits | Home Buyers CO',
@@ -255,6 +258,12 @@ function contactBand() {
   return `<section class="contact-band"><div class="shell"><div><h2>Could we buy your house?</h2><p>Send Chris the address and find out.</p></div>${button('/contact/', 'Get an offer', 'light')}</div></section>`;
 }
 
+function purchaseCollage() {
+  return `<div class="purchase-collage">
+    ${properties.slice(0, 3).map(({ image, alt }) => `<figure><img src="${escape(image)}" alt="${escape(alt)}" loading="lazy"></figure>`).join('')}
+  </div>`;
+}
+
 function propertyCard(property) {
   const { title, description, image, alt, source, imageSource, verification } = property;
   if (![title, description, alt, verification].every((value) => typeof value === 'string' && value.trim())
@@ -262,7 +271,7 @@ function propertyCard(property) {
       || source !== origin + '/' || !imageSource?.startsWith(origin + '/wp-content/uploads/')) {
     throw new Error('Each showcase entry requires photo provenance, purchase verification and accessible copy.');
   }
-  return `<article class="property-card"><img src="${escape(image)}" alt="${escape(alt)}" loading="lazy"><div><h2>${escape(title)}</h2><p>${escape(description)}</p></div></article>`;
+  return `<article class="property-card"><img src="${escape(image)}" alt="${escape(alt)}" loading="lazy"><div><h3>${escape(title)}</h3><p>${escape(description)}</p></div></article>`;
 }
 
 function layout(path, page) {
