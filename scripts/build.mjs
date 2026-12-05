@@ -1,4 +1,5 @@
 import { appendFile, cp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
 import { join } from 'node:path';
 
 const business = 'Home Buyers CO';
@@ -13,6 +14,7 @@ const shareOrigin = reviewNoIndex
   : origin;
 const shareImage = shareOrigin + '/assets/share-homebuyersco.jpg';
 const shareImageAlt = 'Home Buyers Co. and Sell your house as-is, over a house exterior';
+const faviconVersion = createHash('sha256').update(await readFile('public/favicon.ico')).digest('hex').slice(0, 10);
 const properties = JSON.parse(await readFile('content/properties.json', 'utf8'));
 const examples = JSON.parse(await readFile('content/showcase-examples.json', 'utf8'));
 const escape = (value) => String(value).replace(/[&<>"']/g, (c) => ({
@@ -308,7 +310,7 @@ function layout(path, page) {
   <meta property="og:image:alt" content="${escape(shareImageAlt)}">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="theme-color" content="#101e34">
-  <link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48" type="image/x-icon">
+  <link rel="icon" href="/favicon.ico?v=${faviconVersion}" sizes="16x16 32x32 48x48" type="image/x-icon">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png" sizes="180x180">
   <link rel="stylesheet" href="/assets/site.css">
   <script src="/assets/site.js" defer></script>
