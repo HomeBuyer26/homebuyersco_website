@@ -34,9 +34,9 @@ const serviceAreas = [
 const pages = {
   '/': {
     title: 'Sell Your Property As-Is for Cash | Home Buyers CO',
-    description: 'Explore a direct cash sale for your house, rental property or land. Tell Chris about your property and discuss an offer and a closing date.',
+    description: 'Tell us about your house, rental property or land. We’ll review your situation and discuss a cash offer and closing date.',
     shareTitle: 'Home Buyers CO',
-    shareDescription: 'Explore an as-is cash sale and tell Chris about your property.',
+    shareDescription: 'Tell us about your property and see if an as-is cash offer is right for you.',
     body: `
       <section class="hero">
         <div class="hero-media" aria-hidden="true">
@@ -46,7 +46,7 @@ const pages = {
         <div class="shell hero-inner">
           <div class="hero-copy">
             <h1>Still trying<br>to sell?</h1>
-            <p>Share a few details about your house. Chris will take a look and let you know if an as-is cash sale could work for you.</p>
+            <p>Tell us about your property. We’ll review your situation and, if it’s a fit, make you an as-is cash offer.</p>
             <div class="actions">${button('/contact/', 'Get a cash offer', 'hero-cta')}</div>
           </div>
           <a class="hero-jump" href="#how-it-works">See how it works ${arrow}</a>
@@ -70,7 +70,8 @@ const pages = {
         <img src="/assets/purchase-03.jpg" alt="" loading="lazy" width="1280" height="850">
         <div class="shell chris-note">
           <div><h2>Meet Chris.</h2>
-            <p>Tell him what’s holding up the sale. He’ll let you know if a direct cash offer could work for your property.</p>
+            <p>Chris Beckman owns The Home Buyers Company and leads a team that buys homes and other properties nationwide. He’s passionate about helping sellers turn an unwanted or costly property into cash so they can focus on what’s next.</p>
+            <p>Chris speaks directly with every seller we work with and personally oversees part of every deal.</p>
             <a class="text-link" href="${call}">Call Chris at ${phone} ${arrow}</a>
           </div>
         </div>
@@ -87,10 +88,10 @@ const pages = {
       <section class="section types"><div class="shell"><div class="section-heading"><h2>What you can ask us about.</h2></div>${typeCards()}</div></section>
       <section class="section shell faq"><div class="section-heading"><p class="eyebrow">Common questions</p><h2>Before you get started.</h2></div>
         <div>
-          <details><summary>Do I need to fix up my house first?</summary><p>You can tell us about the property in its current condition. Chris considers its condition when reviewing a possible as-is offer.</p></details>
-          <details><summary>Can I ask about an inherited property or a rental?</summary><p>Yes. Include any information that affects the sale, such as tenants or shared ownership, so Chris can discuss what might be possible.</p></details>
-          <details><summary>How is the purchase price determined?</summary><p>Chris reviews the property details, its condition and comparable sales. If he makes an offer, you can review the price and terms before deciding.</p></details>
-          <details><summary>What happens if I accept an offer?</summary><p>You review and sign a purchase agreement, then work with the buyer and title company on the closing date and paperwork.</p></details>
+          <details><summary>Do I need to fix up my house first?</summary><p>Tell us about the property in its current condition. We’ll factor any needed repairs into our as-is cash offer.</p></details>
+          <details><summary>Can I ask about an inherited property or a rental?</summary><p>Yes. Tell us about any tenants or shared ownership so we can talk through your options.</p></details>
+          <details><summary>How is the purchase price determined?</summary><p>We review the property details, its condition and comparable sales. If we make an offer, you can review the price and terms before deciding.</p></details>
+          <details><summary>What happens if I accept an offer?</summary><p>You review and sign a purchase agreement, then work with our team and the title company on the closing date and paperwork.</p></details>
         </div>
       </section>
       <div class="shell resource-link"><a class="text-link" href="/#seller-resources">Still deciding? Get the seller prep guide ${arrow}</a></div>
@@ -99,8 +100,8 @@ const pages = {
   },
   '/areas-we-serve/': {
     title: 'Areas We Serve | Home Buyers CO',
-    description: 'Explore the areas Home Buyers CO serves in Texas, Alabama, and Florida, and ask Chris about your property.',
-    body: `${pageIntro('Areas we serve', 'Let’s talk about your property.', 'Start with the state or share your address so Chris can confirm whether he can help.')}
+    description: 'Explore the areas we serve in Texas, Alabama and Florida, or ask our team about your property.',
+    body: `${pageIntro('Areas we serve', 'Let’s talk about your property.', 'Explore by state or share your address so we can confirm whether we can help.')}
       <section class="section types"><div class="shell"><div class="section-heading"><h2>Explore by state.</h2></div><ul class="type-grid">
         ${serviceAreas.map(({ state, path, places }) => `<li><h3><a class="text-link" href="${path}">${state} ${arrow}</a></h3><p>${places}</p></li>`).join('')}
       </ul></div></section>${contactBand()}`
@@ -108,7 +109,7 @@ const pages = {
   '/properties/': {
     title: 'Property Showcase | Home Buyers CO',
     description: 'Explore a gallery of homes Home Buyers CO has purchased.',
-    body: `${pageIntro('Property showcase', 'Homes we’ve bought.', 'Take a look at properties from Chris Beckman’s purchase gallery.')}
+    body: `${pageIntro('Property showcase', 'Homes we’ve bought.', 'Take a look at some of the properties we’ve purchased.')}
         <section class="section shell property-gallery" aria-label="Past purchases">
           ${purchaseCollage()}
           <div class="gallery-toolbar"><h2 id="gallery-heading">Explore the gallery.</h2>
@@ -125,7 +126,7 @@ const pages = {
     description: 'Image credits and licenses for Home Buyers CO.',
     robots: 'noindex,follow',
     body: `
-      ${pageIntro('Home Buyers CO', 'Photo credits.', 'Purchase gallery photography courtesy of Chris Beckman.')}
+      ${pageIntro('Home Buyers CO', 'Photo credits.', 'Purchase gallery photography courtesy of Home Buyers CO.')}
       <div class="section shell credit-list">
         <h2>Purchase gallery</h2>
         <p>Home Buyers CO originally published these photos in its “Some Houses We Have Bought” gallery.</p>
@@ -154,10 +155,10 @@ const pages = {
   },
   '/contact/': {
     title: 'Request a Cash Offer | Contact Home Buyers CO',
-    description: 'Contact Chris at Home Buyers CO to discuss a cash offer for your house, rental property or land.',
+    description: 'Contact our team to discuss a cash offer for your house, rental property or land.',
     body: `
       <section class="section shell contact-layout">
-        <div class="contact-copy"><p class="eyebrow">Request a cash offer</p><h1>Tell Chris about your property.</h1><p class="lede">Share where it is, what condition it’s in and when you’re hoping to sell.</p>
+        <div class="contact-copy"><p class="eyebrow">Request a cash offer</p><h1>Tell us about your property.</h1><p class="lede">Share where it is, what condition it’s in and when you’re hoping to sell.</p>
           <div class="direct"><a href="${call}">${phone}</a><a href="${mail}">${email}</a></div>
         </div>
         <div class="form-card">
@@ -186,7 +187,7 @@ for (const { state, path, places } of serviceAreas) {
   pages[path] = {
     title: `Sell Your ${state} Property As-Is | Home Buyers CO`,
     description: `Ask Home Buyers CO about a direct cash sale in ${state}.`,
-    body: `${pageIntro(state, `Selling a property in ${state}?`, `Share your address and what you know about the property. Chris can confirm whether a direct cash sale is an option.`)}
+    body: `${pageIntro(state, `Selling a property in ${state}?`, `Share your address and what you know about the property so we can see if a direct cash sale is an option.`)}
       <section class="section shell"><div class="section-heading"><h2>Where to start.</h2><p class="lede">Tell us if your property is in ${places} or another part of ${state}. Include whether it’s vacant or occupied and any work it needs.</p></div>
       <a class="text-link" href="/areas-we-serve/">See all service areas ${arrow}</a></section>${contactBand()}`
   };
@@ -221,13 +222,13 @@ function conditions() {
       <div class="condition-heading">
         <p class="eyebrow">What we buy</p>
         <h2 id="conditions-title">We look at houses<br class="wide-break"> as they are.</h2>
-        <p class="lede">Chris considers homes in nearly any condition. You can start with what you know about the house and any work it needs.</p>
+        <p class="lede">We consider homes in nearly any condition. Start by telling us about the house and any work it needs.</p>
       </div>
       <dl class="condition-list">
         <div><dt>Move-in ready or dated</dt><dd>Well-kept homes, older interiors, and houses due for cosmetic updates.</dd></div>
         <div><dt>Minor fixes or major repairs</dt><dd>From worn flooring to roof problems, unfinished renovations, or water and fire damage.</dd></div>
         <div><dt>Vacant, inherited, or occupied</dt><dd>Empty houses, properties you’ve inherited, and rentals with tenants in place.</dd></div>
-        <div><dt>Condos, townhomes, and land</dt><dd>Chris also considers multi-unit properties, vacant lots, and other residential parcels.</dd></div>
+        <div><dt>Condos, townhomes, and land</dt><dd>We also consider multi-unit properties, vacant lots and other residential parcels.</dd></div>
       </dl>
       ${button('/contact/', 'Get an offer', 'condition-cta')}
     </div>
@@ -237,7 +238,7 @@ function conditions() {
 function steps() {
   return `<ol class="steps">
     <li><span aria-hidden="true">01</span><h3>Tell us about the property</h3><p>Share the address, its condition and the timeframe you have in mind.</p></li>
-    <li><span aria-hidden="true">02</span><h3>Review a cash offer</h3><p>Chris looks at the details and may arrange a walkthrough. If it’s a fit, review the offer and decide at your own pace.</p></li>
+    <li><span aria-hidden="true">02</span><h3>Review a cash offer</h3><p>We review the details and may arrange a walkthrough. If it’s a fit, we’ll make a cash offer you can review at your own pace.</p></li>
     <li><span aria-hidden="true">03</span><h3>Agree on a closing date</h3><p>If you accept, agree on a date that works for you and coordinate the paperwork with the title company.</p></li>
   </ol>`;
 }
@@ -255,7 +256,7 @@ function pageIntro(topic, heading, copy) {
 }
 
 function contactBand() {
-  return `<section class="contact-band"><div class="shell"><div><h2>Could we buy your house?</h2><p>Send Chris the address and find out.</p></div>${button('/contact/', 'Get an offer', 'light')}</div></section>`;
+  return `<section class="contact-band"><div class="shell"><div><h2>Could we buy your house?</h2><p>Send us the address and find out.</p></div>${button('/contact/', 'Get an offer', 'light')}</div></section>`;
 }
 
 function purchaseCollage() {
