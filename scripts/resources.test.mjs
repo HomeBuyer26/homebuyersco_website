@@ -47,6 +47,7 @@ test('registers consent, sends the requested guide, then stores the delivery rec
       assert.deepEqual(body.to, ['seller@example.com']);
       assert.equal(body.reply_to, 'info@homebuyersco.com');
       for (const content of [body.text, body.html]) {
+        assert.match(content, /254-342-1055/);
         assert.match(content, /Start with your timeline/);
         assert.match(content, /Keep your latest tax bill/);
         assert.match(content, /Talk through your options/i);
@@ -55,6 +56,7 @@ test('registers consent, sends the requested guide, then stores the delivery rec
       }
       assert.match(body.html, /role="presentation"/);
       assert.match(body.html, /https:\/\/review\.example\.com\/assets\/home-buyers-wordmark-clean\.png/);
+      assert.match(body.html, /href="tel:\+12543421055"/);
       assert.match(body.html, /Download the full PDF checklist/);
       download = body.html.match(/href="(https:\/\/review\.example\.com\/api\/seller-guide\?token=[a-f0-9.-]+)"/)[1];
       assert.ok(body.text.includes(download));

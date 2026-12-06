@@ -17,7 +17,7 @@ test('generated pages serve preserved routes, metadata and valid local links', a
     assert.ok(html.includes('href="https://homebuyersco.com' + (route === '/contact/' ? '/get-my-offer/' : route) + '"'));
     assert.ok(html.includes('property="og:image" content="https://homebuyersco.com/assets/share-homebuyersco.jpg"'));
     assert.match(html, /rel="icon" href="\/favicon\.ico\?v=[0-9a-f]{10}"/);
-    assert.ok(html.includes('tel:+18559360175'));
+    assert.ok(html.includes('tel:+12543421055'));
     assert.ok(html.includes('mailto:info@homebuyersco.com'));
     for (const [, url] of html.matchAll(/(?:href|src)="(\/[^"]*)"/g)) {
       const { pathname: path, hash } = new URL(url, 'https://homebuyersco.com');

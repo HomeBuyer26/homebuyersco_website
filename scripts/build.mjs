@@ -4,8 +4,8 @@ import { join } from 'node:path';
 
 const business = 'Home Buyers CO';
 const origin = 'https://homebuyersco.com';
-const phone = '855-936-0175';
-const call = 'tel:+18559360175';
+const phone = '254-342-1055';
+const call = 'tel:+12543421055';
 const email = 'info@homebuyersco.com';
 const mail = 'mailto:' + email;
 const reviewNoIndex = process.env.REVIEW_NOINDEX === '1';
