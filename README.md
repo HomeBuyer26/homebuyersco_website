@@ -10,27 +10,13 @@ python3 -m http.server 8765 --bind 127.0.0.1 --directory dist
 
 Open http://127.0.0.1:8765/ to review locally.
 
-## Cloudflare review link
+## Cloudflare Pages deployment
 
-The [Pages preview](https://homebuyersco-review.pages.dev/) and website use Cloudflare Pages Direct Upload. Run `node scripts/build.mjs` and zip the contents of `dist` at the archive root. The build includes the signup and PDF download endpoints. The Pages hostnames return a noindex header, while the live website can be indexed.
+The live website and the Pages preview use the existing direct-upload project, `homebuyersco-review`. The GitHub Actions [deployment workflow](.github/workflows/cloudflare-pages.yml) tests and builds `main` before publishing `dist` to that project. It also supports **Run workflow** on `main`. The Pages preview sends a noindex header, while the live site can be indexed.
 
-For an automatically deployed review, create a separate Git-integrated Pages project using the settings below.
+In the repository’s **Settings → Secrets and variables → Actions**, set the `CLOUDFLARE_ACCOUNT_ID` repository variable to the Cloudflare account ID. Set the `CLOUDFLARE_API_TOKEN` repository secret to a token scoped to this Cloudflare account with **Account → Cloudflare Pages → Edit**. The Pages project keeps the mail and database bindings.
 
-In the Home Buyers CO Cloudflare account, open **Workers & Pages → Create application → Pages → Import an existing Git repository**. Authorize GitHub for `HomeBuyer26/homebuyersco_website` and use the following build settings.
-
-| Setting | Value |
-| --- | --- |
-| Project name | `homebuyersco-review`, if available |
-| Framework preset | None |
-| Branch | `main` |
-| Root directory | Leave blank |
-| Build command | `node scripts/build.mjs` |
-| Output directory | `dist` |
-| Environment variable | `REVIEW_NOINDEX=1` |
-
-Use the project's assigned `*.pages.dev` URL to share the build. Anyone with the URL can open it. The review setting asks search engines to skip indexing. Leave Cloudflare Access off for this review and leave custom domains and DNS alone. The signup endpoint is a Pages Function in the same project.
-
-[Cloudflare Pages GitHub integration](https://developers.cloudflare.com/pages/configuration/git-integration/github-integration/)
+[Cloudflare Direct Upload with GitHub Actions](https://developers.cloudflare.com/pages/how-to/use-direct-upload-with-continuous-integration/)
 
 ## Inquiries
 
@@ -73,6 +59,6 @@ The showcase renders the three illustrative entries in `content/showcase-example
 | [Original homepage purchase gallery](https://homebuyersco.com/) | Seven distinct house exteriors published under “Some Houses We Have Bought” | Original upload URLs and the purchase attribution are recorded in `content/properties.json`. No paired renovation photos were verified |
 | [Homepage](https://homebuyersco.com/) and [Sell Your Home](https://homebuyersco.com/sell-your-home/) testimonial sections | Elementor renders the seller quotes and star ratings directly in the page. Several quotes recur across pages, and the homepage shows identical wording under two names | No live review provider or original review links were found. Use the business’s verified review profile or seller-approved original quotes before publishing testimonials |
 | [Homepage video source](https://www.pexels.com/video/a-footage-of-a-beautiful-house-5072388/) | Homepage background footage and its still frame | [Pexels license](https://www.pexels.com/license/). Footage edited into an eased forward-and-reverse loop |
-| [Original Home Buyers CO logo](https://homebuyersco.com/wp-content/uploads/2025/09/995d2a5a-1400-4a16-af9c-1e002915f22a.png) | Original wordmark paired with the custom house-and-fence mark | The artwork is displayed cropped to the wordmark. The source image is preserved as published |
+| [Original Home Buyers CO logo](https://homebuyersco.com/wp-content/uploads/2025/09/995d2a5a-1400-4a16-af9c-1e002915f22a.png) | Original wordmark used in the site header, footer, and email | The artwork is displayed cropped to the wordmark. The source image is preserved as published |
 
 The public indexed copy was used to verify what the business publishes. Testimonials, transaction counts, nationwide coverage, turnaround times, cost figures and guarantees were left out pending verification.
