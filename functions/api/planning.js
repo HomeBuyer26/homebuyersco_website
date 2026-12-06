@@ -10,8 +10,9 @@ const planningStages = {
   new: 'New', pending_confirmation: 'Needs confirmation', contacted: 'Contacted',
   offer: 'Offer out', under_contract: 'Under contract', closed: 'Closed', passed: 'Passed'
 };
-const planningLeadPath = '/rest/v1/planning_leads';
-const planningFields = 'id,title,source,market,stage,property_address,contact_name,contact_email,contact_phone,next_action,follow_up_on,notes,owner_notes,recorded_on,updated_at';
+const planningLeadPath = '/rest/v1/planning_dot_deals';
+const planningEditPath = '/rest/v1/planning_leads';
+const planningFields = 'id,source_ref,title,source,source_status,market,stage,property_address,contact_name,contact_email,contact_phone,next_action,follow_up_on,notes,owner_notes,recorded_on,updated_at';
 
 const planningEscape = (input) => String(input ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const planningUuid = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
@@ -21,7 +22,7 @@ function planningHeaders(extra = {}) {
   return new Headers({
     'Cache-Control': 'private, no-store',
     'X-Robots-Tag': 'noindex, nofollow, noarchive',
-    'Referrer-Policy': 'no-referrer',
+    'Referrer-Policy': 'same-origin',
     'X-Content-Type-Options': 'nosniff',
     'X-Frame-Options': 'DENY',
     'Content-Security-Policy': "default-src 'none'; img-src 'self'; style-src 'self'; script-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'",
@@ -75,8 +76,11 @@ function planningAuth(path, { body, method = body ? 'POST' : 'GET', jwt, admin, 
 }
 
 async function planningForm(request) {
-  if (request.headers.get('Origin') !== planningOrigin ||
-      request.headers.get('Content-Type')?.split(';')[0] !== 'application/x-www-form-urlencoded') return null;
+  const origin = request.headers.get('Origin');
+  // A same-origin form can have an opaque Origin under an older page's referrer policy.
+  const sameOrigin = origin === planningOrigin ||
+    ((origin === 'null' || origin === null) && request.headers.get('Sec-Fetch-Site') === 'same-origin');
+  if (!sameOrigin || request.headers.get('Content-Type')?.split(';')[0] !== 'application/x-www-form-urlencoded') return null;
   const reader = request.body?.getReader();
   if (!reader) return null;
   const decoder = new TextDecoder();
@@ -207,14 +211,14 @@ const planningToday = () => {
   return year + '-' + month + '-' + day;
 };
 
-function planningData(env, send, path, { params = {}, jwt, method = 'GET', body, count = false } = {}) {
+function planningData(env, send, path, { params = {}, jwt, method = 'GET', body, count = false, merge = false } = {}) {
   const url = new URL(path, planningProject);
   url.search = new URLSearchParams(params);
   const headers = { apikey: jwt ? planningPublicKey : env.SUPABASE_SECRET_KEY };
   if (jwt) headers.Authorization = 'Bearer ' + jwt;
   if (body) {
     headers['Content-Type'] = 'application/json';
-    headers.Prefer = 'return=representation';
+    headers.Prefer = merge ? 'resolution=merge-duplicates,return=representation' : 'return=representation';
   }
   if (count) headers.Prefer = 'count=exact';
   return send(url, { method, headers, body: body && JSON.stringify(body), signal: AbortSignal.timeout(5150) });
@@ -342,7 +346,7 @@ async function planningLeads(url, jwt, env, send) {
   });
   const listing = rows.map((lead) => `<tr><td><a class="lead-title" href="/planning/leads/${planningEscape(lead.id)}/">${planningEscape(lead.title)}</a><small>${planningEscape(lead.property_address || lead.market || 'Property details pending')}</small></td><td><span class="tag stage-${planningEscape(lead.stage)}">${planningEscape(planningStages[lead.stage])}</span></td><td>${planningEscape(lead.contact_name || '—')}</td><td>${planningEscape(planningDay(lead.follow_up_on) || '—')}</td><td>${planningEscape(lead.source)}</td></tr>`).join('');
   const result = rows.length ? `<div class="table-wrap"><table><thead><tr><th>Lead / property</th><th>Stage</th><th>Contact</th><th>Follow-up</th><th>Source</th></tr></thead><tbody>${listing}</tbody></table></div>`
-    : '<div class="empty"><strong>No leads in this view.</strong><p>Leads saved to the planning table in Supabase will appear here.</p></div>';
+    : '<div class="empty"><strong>No leads in this view.</strong><p>Deal entries saved by Dot in Supabase will appear here.</p></div>';
   const pagination = `<div class="pagination"><span>${planningNumber(total)} leads</span><div>${page > 1 ? `<a href="${leadLink(page - 1)}">← Previous</a>` : ''}${page * perPage < total ? `<a href="${leadLink(page + 1)}">Next →</a>` : ''}</div></div>`;
   return planningShell('leads', 'Leads', 'Review your opportunities and keep the next step current.', `<section class="panel leads"><form class="filters" action="/planning/leads/"><label for="stage-filter">Filter by stage</label><select id="stage-filter" name="stage">${planningStageOptions(stage, 'All stages')}</select><button class="action" type="submit">Apply filter</button></form>${result}${pagination}</section>`);
 }
@@ -353,7 +357,7 @@ async function planningLead(id, url, jwt, env, send) {
   if (!row) return planningPage('Lead unavailable', '<main class="standalone"><h1>Lead unavailable</h1><a href="/planning/leads/">Back to leads</a></main>', { status: 404 });
   const facts = [
     ['Property', row.property_address], ['Market', row.market], ['Contact', row.contact_name],
-    ['Email', row.contact_email], ['Phone', row.contact_phone], ['Source', row.source], ['Recorded', planningDay(row.recorded_on)]
+    ['Email', row.contact_email], ['Phone', row.contact_phone], ['Source', row.source], ['Dot status', row.source_status?.replaceAll('_', ' ')], ['Recorded', planningDay(row.recorded_on)]
   ].filter(([, value]) => value).map(([key, value]) => `<div><dt>${key}</dt><dd>${planningEscape(value)}</dd></div>`).join('');
   return planningShell('leads', row.title, 'Review the source details and record your next step.', `<a class="back" href="/planning/leads/">← All leads</a><div class="overview-grid"><section class="panel"><div class="panel-head"><h2>Lead details</h2><span class="tag stage-${planningEscape(row.stage)}">${planningEscape(planningStages[row.stage])}</span></div><dl class="summary">${facts}</dl>${row.notes ? `<h3>Source notes</h3><p class="source-notes">${planningEscape(row.notes)}</p>` : ''}</section><section class="panel"><h2>Follow-up and notes</h2>${url.searchParams.has('saved') ? '<p class="notice" role="status">Changes saved.</p>' : ''}<form class="edit-form" method="post"><label for="stage">Status</label><select name="stage" id="stage">${planningStageOptions(row.stage)}</select><label for="follow-up">Follow-up date</label><input type="date" name="follow_up_on" id="follow-up" value="${planningEscape(row.follow_up_on)}"><label for="next-action">Next action</label><input type="text" name="next_action" id="next-action" maxlength="250" value="${planningEscape(row.next_action)}"><label for="notes">Your notes</label><textarea name="owner_notes" id="notes" rows="5" maxlength="1800">${planningEscape(row.owner_notes)}</textarea><button class="action" type="submit">Save changes</button></form></section></div>`);
 }
@@ -367,9 +371,19 @@ async function planningSaveLead(id, form, jwt, env, send) {
       (action?.length ?? 0) > 250 || (notes?.length ?? 0) > 1800) {
     return planningPage('Check the lead details', '<main class="standalone"><h1>Check the lead details</h1><a href="/planning/leads/">Back to leads</a></main>', { status: 400 });
   }
-  const response = await planningData(env, send, planningLeadPath, {
-    jwt, method: 'PATCH', params: { id: 'eq.' + id, select: 'id' },
-    body: { stage, follow_up_on: follow, next_action: action, owner_notes: notes, updated_at: new Date().toISOString() }
+  // Read the actual deal under the caller's RLS permissions before writing its separate edit record.
+  const { rows: [deal] } = await planningRead(env, send, jwt, {
+    select: 'id,source_ref,title', id: 'eq.' + id, limit: 1
+  });
+  if (!deal || deal.id !== id || !/^[a-z0-9][a-z0-9_.-]{2,99}$/.test(deal.source_ref)) {
+    return planningPage('Lead unavailable', '<main class="standalone"><h1>Lead unavailable</h1><a href="/planning/leads/">Back to leads</a></main>', { status: 404 });
+  }
+  const response = await planningData(env, send, planningEditPath, {
+    method: 'POST', params: { on_conflict: 'source,source_ref', select: 'id' }, merge: true,
+    body: {
+      id, source: 'Dot', source_ref: deal.source_ref, title: deal.title.slice(0, 240),
+      planner_stage: stage, follow_up_on: follow, next_action: action, owner_notes: notes, updated_at: new Date().toISOString()
+    }
   });
   if (!response.ok || !(await response.json()).length) throw new Error('Lead update was not saved.');
   return planningRedirect('/planning/leads/' + id + '/?saved=1');
