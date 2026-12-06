@@ -3,6 +3,7 @@ const planningRoot = '/planning/';
 const planningOwner = 'thehomebuyerscompany@gmail.com';
 const planningName = 'Chris Beckman';
 const planningProject = 'https://fqlyyqtopdpvfcutxppi.supabase.co';
+const planningZone = 'e69d3a2831fa19ccaecc415cfa453454';
 const planningPublicKey = 'sb_publishable_e-AVZ7Y_ngvb34WZFdopuQ_bmD_lzP_';
 const planningCookie = '__Host-homebuyers-planning';
 const planningStages = {
@@ -235,14 +236,14 @@ async function planningMetric(env, send, path, params, jwt) {
 }
 
 async function planningTraffic(env, send, day) {
-  if (!env.CLOUDFLARE_ANALYTICS_TOKEN || !/^[0-9a-f]{32}$/.test(env.CLOUDFLARE_ANALYTICS_ZONE_ID ?? '')) return null;
+  if (!env.CLOUDFLARE_ANALYTICS_TOKEN) return null;
   try {
     const from = new Date(day + 'T00:00:00Z');
     from.setUTCDate(from.getUTCDate() - 13);
-    const query = `query PlanningVisits($zone: string!, $since: Date!, $until: Date!) {
+    const query = `query PlanningVisits($zone: string!, $since: Time!, $until: Time!) {
       viewer { zones(filter: {zoneTag: $zone}) {
         httpRequestsAdaptiveGroups(limit: 14, orderBy: [date_ASC], filter:{
-          date_geq: $since, date_leq: $until, requestSource: "eyeball",
+          datetime_geq: $since, datetime_leq: $until, requestSource: "eyeball",
           clientRequestHTTPHost_in: ["homebuyersco.com","www.homebuyersco.com"],
           clientRequestPath_notlike: "/planning%"
         }) { dimensions { date } sum { visits } }
@@ -251,7 +252,7 @@ async function planningTraffic(env, send, day) {
     const r = await send('https://api.cloudflare.com/client/v4/graphql', {
       method: 'POST', signal: AbortSignal.timeout(5200),
       headers: { Authorization: 'Bearer ' + env.CLOUDFLARE_ANALYTICS_TOKEN, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ query, variables: { zone: env.CLOUDFLARE_ANALYTICS_ZONE_ID, since: from.toISOString().slice(0, 10), until: day } })
+      body: JSON.stringify({ query, variables: { zone: planningZone, since: from.toISOString(), until: day + 'T23:59:59Z' } })
     });
     const json = await r.json();
     const groups = json.data?.viewer?.zones?.[0]?.httpRequestsAdaptiveGroups;
@@ -283,7 +284,7 @@ async function planningYoutube(env, send) {
 }
 
 function planningShell(active, title, subtitle, content) {
-  return planningPage(title, `<div class="shell"><aside class="rail"><a class="wordmark" href="/"><img src="/assets/home-buyers-wordmark-clean.png" alt="Home Buyers CO"></a><p class="rail-label">Sales planning</p><nav aria-label="Planning"><a href="/planning/"${active === 'overview' ? ' aria-current="page"' : ''}><span aria-hidden="true">▦</span> Overview</a><a href="/planning/leads/"${active === 'leads' ? ' aria-current="page"' : ''}><span aria-hidden="true">▤</span> Leads</a></nav><div class="rail-foot"><div class="avatar" aria-hidden="true">CB</div><span>${planningName}</span><form method="post" action="/planning/sign-out/"><button type="submit">Sign out</button></form></div></aside><main class="workspace"><header class="workspace-head"><div><p class="section-label">Private workspace</p><h1>${planningEscape(title)}</h1><p>${planningEscape(subtitle)}</p></div><div class="today">${planningDay(new Date().toISOString())}</div></header>${content}</main></div>`, { screen: 'dashboard' });
+  return planningPage(title, `<div class="shell"><aside class="rail"><a class="wordmark" href="/"><img src="/assets/home-buyers-wordmark-clean.png" alt="Home Buyers CO"></a><p class="rail-label">Sales planning</p><nav aria-label="Planning"><a href="/planning/"${active === 'overview' ? ' aria-current="page"' : ''}><span aria-hidden="true">▦</span> Overview</a><a href="/planning/leads/"${active === 'leads' ? ' aria-current="page"' : ''}><span aria-hidden="true">▤</span> Leads</a></nav><div class="rail-foot"><div class="avatar" aria-hidden="true">CB</div><span>${planningName}</span><form method="post" action="/planning/sign-out/"><button type="submit">Sign out</button></form></div></aside><main class="workspace"><header class="workspace-head"><div><p class="section-label">Private workspace</p><h1>${planningEscape(title)}</h1><p>${planningEscape(subtitle)}</p></div><div class="today">${planningDay(planningToday())}</div></header>${content}</main></div>`, { screen: 'dashboard' });
 }
 
 function planningStat(label, value, hint, icon) {
@@ -315,7 +316,7 @@ async function planningOverview(jwt, env, send) {
   const largestVisit = traffic && Math.max(1, ...traffic.map((row) => row.visits));
   const trafficCard = traffic
     ? `<article class="panel traffic"><div class="panel-head"><h2>Website visits</h2><span class="tag">14 days · UTC</span></div><strong class="figure">${planningNumber(visits)}</strong><div class="visit-graph" aria-label="Home Buyers CO visits by day">${traffic.map((row) => `<div title="${planningDay(row.date)}: ${row.visits} visits"><meter min="0" max="${largestVisit}" value="${row.visits}" aria-label="${planningDay(row.date)} visits"></meter></div>`).join('')}</div><div class="graph-label"><span>${planningDay(traffic[0].date)}</span><span>${planningDay(traffic.at(-1).date)}</span></div></article>`
-    : planningMissing('Website visits', 'Connect a read-only Cloudflare analytics token and the Home Buyers CO zone to show a 14-day traffic chart here.', 'https://dash.cloudflare.com/', 'Open Cloudflare');
+    : planningMissing('Website visits', 'Connect a read-only Cloudflare analytics token to show a 14-day traffic chart here.', 'https://dash.cloudflare.com/', 'Open Cloudflare');
   const ytCount = (value) => typeof value === 'string' && /^\d+$/.test(value) ? Number(value) : null;
   const channel = youtube?.channel;
   const video = youtube?.video;
