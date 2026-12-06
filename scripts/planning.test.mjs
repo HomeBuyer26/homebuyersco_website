@@ -77,7 +77,7 @@ test('password setup messages use only the approved recipient, with the token in
   const path = '/planning/password-email/';
   let result = await handlePlanning(request(path, { email: 'other@example.test' }), env, () => assert.fail('Email for an unapproved account'));
   assert.equal(result.status, 200);
-  const hash = '8'.repeat(64);
+  const hash = '8'.repeat(56);
   result = await handlePlanning(request(path, { email: owner }), env, async (url, options) => {
     const endpoint = new URL(url);
     if (endpoint.pathname === '/rest/v1/rpc/claim_planning_setup_email') return Response.json(true);
@@ -97,7 +97,7 @@ test('password setup messages use only the approved recipient, with the token in
 test('password reset never issues a dashboard cookie and binds the account after proof', async () => {
   const value = 'test-strong-password!';
   const calls = [];
-  const response = await handlePlanning(request('/planning/set-password/', { token: '8'.repeat(64), type: 'signup', password: value, confirm: value }), env, async (url, options) => {
+  const response = await handlePlanning(request('/planning/set-password/', { token: '8'.repeat(56), type: 'signup', password: value, confirm: value }), env, async (url, options) => {
     calls.push(url.pathname);
     if (url.pathname === '/auth/v1/verify') return Response.json({ access_token: token('otp'), user });
     if (url.pathname === '/auth/v1/user') assert.equal(JSON.parse(options.body).password, value);

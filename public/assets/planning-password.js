@@ -2,7 +2,7 @@ const form = document.querySelector('#planning-password-form');
 const details = new URLSearchParams(location.hash.slice(1));
 const token = details.get('token') ?? '';
 const type = details.get('type') ?? '';
-if (/^[a-f0-9]{64}$/i.test(token) && ['signup', 'magiclink'].includes(type)) {
+if (/^[a-f0-9]{56}$/i.test(token) && ['signup', 'magiclink'].includes(type)) {
   document.querySelector('#recovery-token').value = token;
   document.querySelector('#recovery-type').value = type;
   history.replaceState(null, '', location.pathname);

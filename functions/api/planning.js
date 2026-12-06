@@ -16,6 +16,8 @@ const planningFields = 'id,source_ref,title,source,source_status,market,stage,pr
 
 const planningEscape = (input) => String(input ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const planningUuid = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
+// Supabase Auth encodes SHA-224 link hashes as 56 hexadecimal characters.
+const planningLinkHash = /^[a-f0-9]{56}$/i;
 const planningToken = /^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/;
 
 function planningHeaders(extra = {}) {
@@ -31,7 +33,7 @@ function planningHeaders(extra = {}) {
 }
 
 function planningPage(title, content, { status = 200, screen = 'entry', script = false } = {}) {
-  return new Response(`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>${planningEscape(title)} | Home Buyers CO Planning</title><link rel="icon" href="/favicon.ico"><link rel="stylesheet" href="/assets/planning.css">${script ? '<script src="/assets/planning-password.js" defer></script>' : ''}</head><body class="${screen}">${content}</body></html>`, {
+  return new Response(`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>${planningEscape(title)} | Home Buyers CO Planning</title><link rel="icon" href="/favicon.ico"><link rel="stylesheet" href="/assets/planning.css">${script ? '<script src="/assets/planning-password.js?v=2" defer></script>' : ''}</head><body class="${screen}">${content}</body></html>`, {
     status, headers: planningHeaders({ 'Content-Type': 'text/html; charset=utf-8' })
   });
 }
@@ -156,7 +158,7 @@ async function planningSendLink(form, env, send) {
   });
   if (!response.ok) throw new Error('Could not generate password link.');
   const ticket = await response.json();
-  if (!/^[a-f0-9]{64}$/i.test(ticket.hashed_token) || !['signup', 'magiclink'].includes(ticket.verification_type)) {
+  if (!planningLinkHash.test(ticket.hashed_token) || !['signup', 'magiclink'].includes(ticket.verification_type)) {
     throw new Error('Invalid password token format.');
   }
   const url = new URL('/planning/set-password/', planningOrigin);
@@ -179,7 +181,7 @@ async function planningSetPassword(form, env, send) {
   const token = form.get('token') ?? '';
   const type = form.get('type') ?? '';
   const unavailable = () => planningPasswordPage('This link has expired or can’t be used. Request a new link to try again.', 400);
-  if (!/^[a-f0-9]{64}$/i.test(token) || !['signup', 'magiclink'].includes(type)) return unavailable();
+  if (!planningLinkHash.test(token) || !['signup', 'magiclink'].includes(type)) return unavailable();
   if (password.length < 12 || password.length > 128 || password !== form.get('confirm')) {
     return planningPasswordPage('Use matching passwords with 12 to 128 characters. Reopen your email link to try again.', 400);
   }
