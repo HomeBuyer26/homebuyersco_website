@@ -324,8 +324,9 @@ await mkdir('dist', { recursive: true });
 await cp('public', 'dist', { recursive: true });
 if (reviewNoIndex) await appendFile('dist/_headers', '  X-Robots-Tag: noindex, nofollow\n');
 const handler = await readFile('functions/api/seller-resources.js', 'utf8');
+const planningHandler = await readFile('functions/api/planning.js', 'utf8');
 const guidePdf = await readFile('content/home-buyers-co-seller-prep-guide.pdf', 'base64');
-await writeFile('dist/_worker.js', handler + `
+await writeFile('dist/_worker.js', handler + '\n' + planningHandler + `
 const guidePdf = ${JSON.stringify(guidePdf)};
 export default {
   async fetch(request, env) {
@@ -333,6 +334,9 @@ export default {
     if (url.hostname === 'www.homebuyersco.com') {
       url.hostname = 'homebuyersco.com';
       return Response.redirect(url, 308);
+    }
+    if (url.pathname === '/planning' || url.pathname.startsWith('/planning/')) {
+      return handlePlanning(request, env);
     }
     if (url.pathname === '/api/seller-resources') {
       return onRequest({ request, env });
