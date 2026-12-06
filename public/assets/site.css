@@ -71,9 +71,15 @@ p { line-height: 1.6; }
 .footer-inner div { display: grid; gap: .65rem; font-size: .88rem; }
 .footer-inner div a { text-decoration: none; }
 .footer-inner div a:hover { text-decoration: underline; }
-.footer-credit { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: .45rem 1.5rem; padding-block: 1rem 1.25rem; border-top: 1px solid rgb(255 255 255 / 20%); color: #d4dfed; font-size: .875rem; }
-.footer-credit a { color: white; text-decoration: underline; text-underline-offset: .2em; }
-.footer-credit a:hover { color: #b9d1ff; }
+.footer-credit { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .65rem 1.5rem; padding-block: .95rem 1.2rem; border-top: 1px solid rgb(255 255 255 / 15%); color: #d4dfed; font-size: .875rem; line-height: 1.5; }
+.footer-credit p { margin: 0; }
+.footer-credit a { color: inherit; text-decoration: none; }
+.footer-credit a:hover, .footer-credit a:focus-visible { text-decoration: underline; text-underline-offset: .2em; }
+.footer-credit a.footer-credit-chat { font-weight: 650; white-space: nowrap; text-decoration: underline rgb(255 255 255 / 35%); text-underline-offset: .2em; }
+.footer-credit a.footer-credit-chat:hover, .footer-credit a.footer-credit-chat:focus-visible { text-decoration-color: currentColor; }
+.footer-credit-powered, .footer-credit-powered a { display: inline-flex; align-items: center; gap: .38rem; }
+.footer-credit-powered a { font-weight: 650; }
+.footer-credit-mark { display: block; flex: none; opacity: .68; }
 
 .page-intro { padding-block: clamp(3.5rem, 9vw, 7rem); }
 .page-intro h1, .contact-copy h1 { max-width: 13ch; }

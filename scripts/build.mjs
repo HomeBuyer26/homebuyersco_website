@@ -19,6 +19,16 @@ const properties = JSON.parse(await readFile('content/properties.json', 'utf8'))
 const escape = (value) => String(value).replace(/[&<>"']/g, (c) => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
 })[c]);
+const boomAutomaticMark = `<svg class="footer-credit-mark" viewBox="0 0 48 48" width="22" height="22" aria-hidden="true" focusable="false">
+  <g transform="rotate(-5 24 24)">
+    <rect x="2.5" y="2.5" width="43" height="43" rx="12" fill="none" stroke="currentColor" stroke-width="2.5"/>
+    <g fill="currentColor">
+      <path transform="translate(14.192 35.376) scale(.032 -.032)" d="M82 700H392Q458 700 506.5 676Q555 652 581 610.5Q607 569 607 519Q607 457 574.5 414Q542 371 489 355Q547 343 584.5 298.5Q622 254 622 186Q622 134 594 91.5Q566 49 516 24.5Q466 0 402 0H82ZM487 209Q487 253 459.5 275Q432 297 382 297H217V120H382Q432 120 459.5 142.5Q487 165 487 209ZM472 497Q472 538 446.5 559Q421 580 372 580H217V413H372Q421 413 446.5 434.5Q472 456 472 497Z"/>
+      <path transform="translate(33.155 16.3575) scale(.015 -.015)" d="M398 514 175 511 174 634H529Q571 634 592 613Q614 591 614 550L612 196L489 197L491 420L137 66L44 159Z"/>
+    </g>
+  </g>
+</svg>`;
+
 const brand = `<a class="brand" href="/" aria-label="${business} home">
   <img src="/assets/home-buyers-wordmark-clean.png" alt="" width="620" height="74">
 </a>`;
@@ -300,7 +310,7 @@ function layout(path, page) {
   <meta name="theme-color" content="#225488">
   <link rel="icon" href="/favicon.ico?v=${faviconVersion}" sizes="16x16 32x32 48x48" type="image/x-icon">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png" sizes="180x180">
-  <link rel="stylesheet" href="/assets/site.css">
+  <link rel="stylesheet" href="/assets/site.css?v=footer-credit-2">
   <script src="/assets/site.js" defer></script>
 </head>
 <body${path === '/' ? ' class="home"' : ''}>
@@ -315,8 +325,8 @@ function layout(path, page) {
     <div><a href="${call}">${phone}</a><a href="${mail}">${email}</a></div>
     <div><a href="/sell-your-home/">Sell your home</a><a href="/properties/">Property showcase</a><a href="/areas-we-serve/">Areas we serve</a><a href="/privacy-policy/">Privacy policy</a><a class="photo-credits" href="/photo-credits/">Photo credits</a></div>
   </div><div class="shell footer-credit">
-    <p>Want a website like mine? <a href="https://boomautomatic.com/work-with-patric/">Talk with Pat</a>.</p>
-    <p>Powered by <a href="https://boomautomatic.com/">Boomautomatic.com</a></p>
+    <p>Want a website like mine? <a class="footer-credit-chat" href="https://boomautomatic.com/work-with-patric/">Chat with Pat</a>.</p>
+    <p class="footer-credit-powered">Powered by <a href="https://boomautomatic.com/">${boomAutomaticMark}<span>Boom Automatic</span></a></p>
   </div></footer>
 </body>
 </html>`;
