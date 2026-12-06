@@ -45,7 +45,7 @@ const pages = {
         </div>
         <div class="shell hero-inner">
           <div class="hero-copy">
-            <h1>Still trying<br>to sell?</h1>
+            <h1>Sell your home for cash</h1>
             <p>Tell us about your property. We’ll review your situation and, if it’s a fit, make you an as-is cash offer.</p>
             <div class="actions">${button('/contact/', 'Get a cash offer', 'hero-cta')}</div>
           </div>
@@ -61,7 +61,7 @@ const pages = {
       ${conditions()}
       <section class="section showcase-feature" id="showcase">
         <div class="shell">
-          <div class="showcase-copy"><p class="eyebrow">Past purchases</p><h2>Homes we’ve bought.</h2></div>
+          <div class="showcase-copy"><p class="eyebrow">Past purchases</p><h2>Homes we’ve bought</h2></div>
           ${purchaseCollage()}
           <div class="showcase-actions">${button('/properties/', 'Explore the property gallery', 'light')}</div>
         </div>
