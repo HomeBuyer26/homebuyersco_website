@@ -100,7 +100,7 @@ function sellerEmail(email, from, site, download) {
       'Download the full PDF checklist: ' + download,
       'Inside the PDF you’ll find a timeline worksheet, a walkthrough checklist, and room to compare two offers side by side.',
       'Talk through your options: ' + offer,
-      'Chris at Home Buyers CO\n254-342-1055\ninfo@homebuyersco.com',
+      'The Home Buyers CO team\n254-342-1055\ninfo@homebuyersco.com',
       'You received this one-time email because you requested the seller prep guide.'
     ].join('\n\n'),
     html: `<!doctype html>
@@ -120,7 +120,7 @@ function sellerEmail(email, from, site, download) {
         <p style="margin:21px 0 14px;">The full guide has a timeline worksheet, a checklist you can take to a walkthrough, and space to compare two offers side by side.</p>
         <table role="presentation" cellspacing="0" cellpadding="0" border="0"><tr><td bgcolor="#f6ca45" style="border-radius:6px;background-color:#f6ca45;"><a href="${download}" style="display:inline-block;padding:11px 16px;border:1px solid #f6ca45;border-radius:6px;font-size:15px;line-height:20px;font-weight:bold;text-decoration:none;color:#142b44;">Download the full PDF checklist</a></td></tr></table>
         <p style="margin:21px 0 0;">${close} You can also <a href="${offer}" style="color:#225488;text-decoration:underline;">talk through your options</a> online.</p>
-        <p style="margin:18px 0 0;">Chris at Home Buyers CO<br><a href="tel:+12543421055" style="color:#225488;text-decoration:underline;">254-342-1055</a></p>
+        <p style="margin:18px 0 0;">The Home Buyers CO team<br><a href="tel:+12543421055" style="color:#225488;text-decoration:underline;">254-342-1055</a></p>
       </td></tr>
       <tr><td bgcolor="#f3f7fa" style="padding:14px 24px;border-top:1px solid #dbe6ef;background-color:#f3f7fa;color:#4d6277;font-size:13px;line-height:19px;">You received this one-time email because you requested the seller prep guide.</td></tr>
     </table>

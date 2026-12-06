@@ -28,6 +28,13 @@ test('generated pages serve preserved routes, metadata and valid local links', a
     }
   }
   const home = await readFile('dist/index.html', 'utf8');
+  const ownerSection = home.match(/<section class="about-chris">[\s\S]*?<\/section>/)?.[0];
+  assert.match(ownerSection, /Chris Beckman owns The Home Buyers Company/);
+  for (const route of routes) {
+    const html = await readFile('dist' + route + 'index.html', 'utf8');
+    const publicCopy = (route === '/' ? html.replace(ownerSection, '') : html).replace(/\bclass="[^"]*"/g, '');
+    assert.doesNotMatch(publicCopy, /\b(?:Chris|Beckman)\b/i, route);
+  }
   assert.ok(home.includes('Get a cash offer'));
   assert.ok(home.includes('>Get an offer '));
   assert.match(home, /Get a cash offer <svg class="action-arrow"/);
@@ -55,7 +62,7 @@ test('generated pages serve preserved routes, metadata and valid local links', a
   assert.doesNotMatch(showcase, /sample listings|listing-cottage/);
   assert.ok((await readFile('dist/sitemap.xml', 'utf8')).includes('/properties/'));
   const credits = await readFile('dist/photo-credits/index.html', 'utf8');
-  assert.match(credits, /Chris Beckman/);
+  assert.match(credits, /Purchase gallery photography courtesy of Home Buyers CO/);
   assert.doesNotMatch(credits, /Curtis Adams/);
   assert.ok(credits.includes('Some Houses We Have Bought'));
 });
@@ -108,6 +115,7 @@ test('inquiry creates an encoded email draft without sending or clearing fields'
   const draft = new URL(window.location.href);
   assert.equal(draft.protocol, 'mailto:');
   assert.equal(draft.pathname, 'info@homebuyersco.com');
+  assert.match(draft.searchParams.get('body'), /^Hi Home Buyers CO team,/);
   assert.match(draft.searchParams.get('body'), /12 Oak & Pine Road/);
   assert.equal(values.get('name'), 'Taylor Example');
   assert.match(status.textContent, /Review and send/);

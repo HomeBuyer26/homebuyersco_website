@@ -18,7 +18,7 @@ if (form && directEmail) {
     }
 
     const message = [
-      'Hi Chris, I’d like to ask about a cash offer for my property.',
+      'Hi Home Buyers CO team, I’d like to ask about a cash offer for my property.',
       '',
       'Name: ' + name,
       'Property address: ' + address,
