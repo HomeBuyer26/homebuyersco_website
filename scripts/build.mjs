@@ -314,6 +314,9 @@ function layout(path, page) {
   <footer class="footer"><div class="shell footer-inner">${brand}
     <div><a href="${call}">${phone}</a><a href="${mail}">${email}</a></div>
     <div><a href="/sell-your-home/">Sell your home</a><a href="/properties/">Property showcase</a><a href="/areas-we-serve/">Areas we serve</a><a href="/privacy-policy/">Privacy policy</a><a class="photo-credits" href="/photo-credits/">Photo credits</a></div>
+  </div><div class="shell footer-credit">
+    <p>Want a website like mine? <a href="https://boomautomatic.com/work-with-patric/">Talk with Pat</a>.</p>
+    <p>Powered by <a href="https://boomautomatic.com/">Boomautomatic.com</a></p>
   </div></footer>
 </body>
 </html>`;

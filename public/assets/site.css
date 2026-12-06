@@ -71,6 +71,9 @@ p { line-height: 1.6; }
 .footer-inner div { display: grid; gap: .65rem; font-size: .88rem; }
 .footer-inner div a { text-decoration: none; }
 .footer-inner div a:hover { text-decoration: underline; }
+.footer-credit { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: .45rem 1.5rem; padding-block: 1rem 1.25rem; border-top: 1px solid rgb(255 255 255 / 20%); color: #d4dfed; font-size: .875rem; }
+.footer-credit a { color: white; text-decoration: underline; text-underline-offset: .2em; }
+.footer-credit a:hover { color: #b9d1ff; }
 
 .page-intro { padding-block: clamp(3.5rem, 9vw, 7rem); }
 .page-intro h1, .contact-copy h1 { max-width: 13ch; }
