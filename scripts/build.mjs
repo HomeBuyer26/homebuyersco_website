@@ -70,7 +70,9 @@ const pages = {
         <img src="/assets/purchase-03.jpg" alt="" loading="lazy" width="1280" height="850">
         <div class="shell chris-note">
           <div><h2>Meet Chris.</h2>
-            <p>Tell him what’s holding up the sale. He’ll let you know if a direct cash offer could work for your property.</p>
+            <p>Chris Beckman owns The Home Buyers Company. He’s passionate about buying homes and other properties across the country and helping owners sell when a property has become a financial burden.</p>
+            <p>Every seller we work with speaks directly with Chris at some point in the process. He works alongside his team and personally oversees part of every deal to make sure sellers get the help they need.</p>
+            <p>Whether you’re dealing with a house that’s costing you money or a property you no longer want, Chris and his team can help you turn it into cash and put that money toward what matters most to you.</p>
             <a class="text-link" href="${call}">Call Chris at ${phone} ${arrow}</a>
           </div>
         </div>
