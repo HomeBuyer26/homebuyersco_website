@@ -32,7 +32,7 @@ test('generated pages serve preserved routes, metadata and valid local links', a
   assert.match(ownerSection, /Chris Beckman owns The Home Buyers Company/);
   for (const route of routes) {
     const html = await readFile('dist' + route + 'index.html', 'utf8');
-    assert.match(html, /aria-controls="question-panel"[^>]*>.*<\/span> Chat<\/button>/, route);
+    assert.match(html, /aria-controls="question-panel"[^>]*>.*<\/span><span>Chat<\/span><\/button>/, route);
     const publicCopy = html
       .replace(/<aside class="question-widget"[\s\S]*?<\/aside>/, '')
       .replace(/<h2>Questions for Chris<\/h2>\s*<p>[^<]*<\/p>/, '')
