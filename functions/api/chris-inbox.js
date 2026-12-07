@@ -21,6 +21,8 @@ const chrisNotice = {
   saved: 'Changes saved.',
   sent: 'Reply sent.',
   pending: 'Delivery could not be confirmed. You can retry this reply.',
+  'alert-sent': 'Resend accepted the Gmail alert.',
+  'alert-pending': 'The Gmail alert could not be confirmed. The inquiry is saved in your inbox.',
   conflict: 'That time overlaps another appointment or is no longer available.',
   invalid: 'Check the details and try again.',
   missing: 'That item is no longer available.',
@@ -185,6 +187,9 @@ function chrisThreadDetail(row, replies, liveMessages, zone, query) {
     return `<div class="pat-message ${item.visitor ? 'app-visitor' : 'pat-you'}"><small>${delivery} · ${chrisTime(item.created_at, zone)}</small><p>${planningEscape(item.message)}</p></div>`;
   }).join('');
   const action = '/chris-inbox/reply/';
+  const retryAlert = row.request_kind === 'follow_up' && !row.owner_alert_id
+    ? `<form action="/chris-inbox/retry-alert/" method="post"><input type="hidden" name="id" value="${row.id}">
+       <button class="pat-secondary" type="submit">Retry Gmail alert</button></form>` : '';
   const replyForm = pending ? `<form class="app-composer" action="${action}" method="post"><input type="hidden" name="question_id" value="${row.id}">
     <input type="hidden" name="reply_id" value="${pending.id}"><input type="hidden" name="channel" value="email">
     <button class="app-save" type="submit">Retry email reply</button></form>` : `
@@ -199,7 +204,7 @@ function chrisThreadDetail(row, replies, liveMessages, zone, query) {
     <a class="app-icon-button" href="${planningEscape(chrisLink('messages', { ...query, id: row.id }))}" aria-label="Refresh conversation">${chrisIcon('refresh')}</a></div>
     <div class="pat-live-actions"><form action="/chris-inbox/question-status/" method="post"><input type="hidden" name="id" value="${row.id}">
     <button class="pat-secondary" type="submit" name="status" value="${status}">${status === 'closed' ? 'Close' : 'Reopen'}</button></form>
-    <a class="pat-secondary" href="${planningEscape(chrisLink('appointments', { from: row.id }))}">Add appointment</a></div>
+    <a class="pat-secondary" href="${planningEscape(chrisLink('appointments', { from: row.id }))}">Add appointment</a>${retryAlert}</div>
     <div id="inbox-log" class="pat-log">${log}</div>${row.inbox_status === 'closed' ? '' : replyForm}</section>`;
 }
 
@@ -217,7 +222,7 @@ async function chrisMessages(url, env, send, jwt, prefs) {
     chrisRead(env, send, jwt, chrisQ, { select: fields, order: 'created_at.desc,id.desc', limit: 21, offset: (page - 1) * 20,
       ...(search ? { or: `(email.ilike.*${search}*,question.ilike.*${search}*)` } : {}),
       ...(queue === 'all' ? {} : { inbox_status: 'eq.' + queue }) }),
-    selection ? chrisRead(env, send, jwt, chrisQ, { select: fields, ...selection, limit: 1 }) : [],
+    selection ? chrisRead(env, send, jwt, chrisQ, { select: fields + ',owner_alert_id', ...selection, limit: 1 }) : [],
     selection ? chrisRead(env, send, jwt, chrisR, { select: 'id,message,created_at,accepted_at,channel', question_id: 'eq.' + selected, order: 'created_at.asc,id.asc', limit: 200 }) : [],
     selection ? chrisRead(env, send, jwt, chrisM, { select: 'message,created_at', question_id: 'eq.' + selected, order: 'created_at.asc,id.asc', limit: 200 }) : []
   ]);
@@ -476,6 +481,13 @@ async function chrisAction(path, form, env, send, jwt) {
   }
   const id = form.get('id');
   const status = form.get('status');
+  if (path === 'retry-alert' && planningUuid.test(id ?? '')) {
+    const [row] = await chrisRead(env, send, jwt, chrisQ, {
+      id: 'eq.' + id, request_kind: 'eq.follow_up', select: 'id,email,question,owner_alert_id', limit: 1
+    });
+    const notice = !row ? 'missing' : await notifyChrisOfFollowUp(env, send, row) ? 'alert-sent' : 'alert-pending';
+    return chrisLink('messages', { id, notice });
+  }
   if (path === 'question-status' && planningUuid.test(id ?? '') && ['waiting', 'closed'].includes(status)) {
     const result = await planningData(env, send, chrisQ, { jwt, method: 'PATCH', params: { id: 'eq.' + id, select: 'id' },
       body: { inbox_status: status } });

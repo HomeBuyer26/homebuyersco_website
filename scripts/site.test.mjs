@@ -33,6 +33,8 @@ test('generated pages serve preserved routes, metadata and valid local links', a
   for (const route of routes) {
     const html = await readFile('dist' + route + 'index.html', 'utf8');
     assert.match(html, /aria-controls="question-panel"[^>]*>.*<\/span><span>Chat<\/span><\/button>/, route);
+    assert.match(html, /data-chat-form="follow-up"/, route);
+    assert.doesNotMatch(html, /question-header|data-topic=/, route);
     const publicCopy = html
       .replace(/<aside class="question-widget"[\s\S]*?<\/aside>/, '')
       .replace(/<h2>Questions for Chris<\/h2>\s*<p>[^<]*<\/p>/, '')

@@ -95,48 +95,38 @@
   width: min(390px, calc(100vw - 40px));
   max-height: calc(100dvh - max(24px, env(safe-area-inset-bottom)) - 68px);
   overflow: hidden;
-  border: 1px solid #eef6ff;
+  border: 1px solid rgb(242 250 255 / 73%);
   border-radius: 24px;
   background: linear-gradient(150deg, #f8fbff, #e8f2ff 64%, #f4f9ff);
-  box-shadow: 0 19px 55px #122e613e, 0 3px 12px #122e6120;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 55%), 0 14px 36px #122e6133, 0 3px 10px #122e6118;
 }
 
 @supports ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {
   .question-panel {
-    background: linear-gradient(150deg, rgb(248 251 255 / 91%), rgb(223 240 255 / 86%) 64%, rgb(244 249 255 / 93%));
-    -webkit-backdrop-filter: blur(30px) saturate(145%);
-    backdrop-filter: blur(30px) saturate(145%);
+    background: linear-gradient(150deg, rgb(248 252 255 / 70%), rgb(222 240 255 / 52%) 64%, rgb(241 249 255 / 65%));
+    -webkit-backdrop-filter: blur(16px) saturate(145%);
+    backdrop-filter: blur(16px) saturate(145%);
   }
 }
 
-.question-header {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 13px 16px;
-  border-bottom: 1px solid #ccddf0;
-  background: #ffffff83;
-}
-
-.question-header h2 { margin: 0; color: #143456; font-size: 18px; font-weight: 750; line-height: 1.2; letter-spacing: -.025em; }
-.question-header p { margin: 2px 0 0; color: #435e7c; font-size: 12px; }
 .question-widget .question-close {
-  margin-left: auto;
-  width: 44px;
-  height: 44px;
-  border: 1px solid #ccdcf0;
-  border-radius: 12px;
-  background: #fff9;
+  position: absolute;
+  z-index: 1;
+  inset: 8px 8px auto auto;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 1px solid rgb(232 244 255 / 76%);
+  border-radius: 50%;
+  background: rgb(248 252 255 / 50%);
   color: #214e7a;
-  font-size: 25px;
+  font-size: 22px;
   line-height: 1;
 }
 
-.question-content { min-height: 0; padding: 16px; overflow: auto; overscroll-behavior: contain; }
+.question-content { min-height: 0; padding: 16px; overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; }
 .question-form { display: grid; gap: 8px; }
 .question-form p { margin: 0 0 3px; color: #304b6b; font-size: 14px; line-height: 1.5; }
-.question-prompts { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 5px; }
-.question-widget .question-prompts button,
 .question-widget .question-again {
   min-height: 36px;
   padding: 6px 10px;
@@ -149,7 +139,7 @@
   text-align: left;
 }
 
-.question-prompts button:hover, .question-close:hover, .question-again:hover { background: white; }
+.question-widget .question-close:hover, .question-widget .question-again:hover { background: rgb(255 255 255 / 84%); }
 .question-form label { color: #203b59; font-size: 13px; font-weight: 700; }
 .question-form :is(textarea, input, select) {
   width: 100%;
@@ -157,7 +147,7 @@
   padding: 8px 10px;
   border: 1px solid #98b2d0;
   border-radius: 10px;
-  background: #fff;
+  background: rgb(253 254 255 / 74%);
   color: #102b4a;
   font: inherit;
   font-size: 16px;
@@ -180,10 +170,19 @@
 .question-send:disabled { opacity: .7; cursor: wait; }
 .question-status { margin: 10px 0; color: #173456; font-size: 14px; overflow-wrap: anywhere; }
 .question-status:empty { margin: 0; }
+.question-status:not(:empty) { padding: 9px 11px; border-radius: 12px; background: rgb(248 252 255 / 62%); }
 .question-links { display: flex; gap: 15px; margin: 12px 0 0; font-size: 12px; }
 .question-links a { color: #214e7a; text-decoration: underline; text-underline-offset: 2px; }
 
-.chat-intro { margin: 0 0 12px; color: #304b6b; font-size: 14px; }
+.chat-intro { margin: 0 37px 12px 0; color: #203b59; font-size: 14px; }
+.chat-away {
+  width: fit-content;
+  padding: 10px 12px;
+  border: 1px solid rgb(255 255 255 / 67%);
+  border-radius: 14px 14px 14px 5px;
+  background: rgb(248 252 255 / 62%);
+}
+[data-chat-view="assistant"] .chat-log:not(:empty) { padding-top: 36px; }
 .chat-log { display: grid; gap: 9px; }
 .chat-log:empty { display: none; }
 .chat-log:not(:empty) { margin-bottom: 12px; }
@@ -228,7 +227,6 @@
 }
 
 @media (max-height: 650px) {
-  .question-header { padding-block: 7px; }
   .question-content { padding-block: 12px; }
   .question-form { gap: 6px; }
   .question-form textarea { height: 65px; }

@@ -6,9 +6,12 @@
   const get = (selector) => widget.querySelector(selector);
   const panel = get('.question-panel');
   const launch = get('.question-launch');
+  const followUp = get('[data-chat-view="follow-up"]');
+  const followUpForm = get('[data-chat-form="follow-up"]');
   const assistant = get('[data-chat-view="assistant"]');
   const live = get('[data-chat-view="live"]');
   const booking = get('[data-chat-view="booking"]');
+  const views = [followUp, assistant, live, booking];
   const startForm = get('[data-chat-form="live-start"]');
   const liveForm = get('[data-chat-form="live-send"]');
   const bookForm = get('[data-chat-form="book"]');
@@ -17,7 +20,7 @@
   const history = [];
   const pending = new Map();
   const sessionKey = 'homebuyersco.chat.live.v1';
-  let mode = 'assistant';
+  let mode = 'follow-up';
   let liveSession = null;
   let bookingHasSlots = false;
   let sending = false;
@@ -26,6 +29,9 @@
   let liveMessages = '';
   let closedLive = false;
   let bookingConfirmation = '';
+  let assistantAvailable;
+  let checkingAssistant = false;
+  let followUpSent = false;
 
   try {
     const saved = JSON.parse(sessionStorage.getItem(sessionKey));
@@ -64,14 +70,34 @@
   function setOpen(open) {
     panel.hidden = !open;
     launch.setAttribute('aria-expanded', String(open));
-    if (open) get('.question-close').focus();
+    if (open) {
+      get('.question-close').focus();
+      if (mode === 'follow-up') checkAssistant();
+    }
     else launch.focus();
     if (open && mode === 'live') refreshLive();
   }
 
-  function setMode(view) {
+  async function checkAssistant() {
+    if (checkingAssistant || followUpSent) return;
+    if (assistantAvailable === undefined) {
+      checkingAssistant = true;
+      try {
+        assistantAvailable = (await api('availability')).assistant === true;
+      } catch {
+        return;
+      } finally {
+        checkingAssistant = false;
+      }
+    }
+    const hasDraft = followUpForm.querySelector('input').value.trim() || followUpForm.querySelector('textarea').value.trim();
+    if (assistantAvailable && !panel.hidden && mode === 'follow-up' && !sending && !hasDraft
+        && !followUpForm.contains(document.activeElement)) setMode('assistant', false);
+  }
+
+  function setMode(view, focus = true) {
     mode = view;
-    for (const pane of [assistant, live, booking]) pane.hidden = pane.dataset.chatView !== view;
+    for (const pane of views) pane.hidden = pane.dataset.chatView !== view;
     setStatus('');
     if (view === 'live') {
       updateLiveForm();
@@ -79,8 +105,10 @@
     }
     if (view === 'booking' && !bookingConfirmation) getSlots();
     if (view === 'booking' && bookingConfirmation) setStatus(bookingConfirmation);
-    const active = [assistant, live, booking].find(pane => pane.dataset.chatView === view);
-    (active.querySelector('.chat-back') || active.querySelector('textarea')).focus();
+    if (focus) {
+      const active = views.find(pane => pane.dataset.chatView === view);
+      (active.querySelector('.chat-back') || active.querySelector('input, textarea'))?.focus();
+    }
   }
 
   function updateLiveForm() {
@@ -166,7 +194,7 @@
     }
   }
 
-  async function submit(form, topic) {
+  async function submit(form) {
     if (sending || form.hidden) return;
     const action = form.dataset.chatForm;
     const view = mode;
@@ -180,14 +208,20 @@
 
     try {
       if (action === 'ask') {
-        const result = await api('ask', { message: fields.message, history, topic });
+        const result = await api('ask', { message: fields.message, history });
         const log = assistant.querySelector('.chat-log');
         message(log, 'user', fields.message, 'You');
-        message(log, 'assistant', result.message, result.source === 'ai' ? 'AI assistant' : 'Home Buyers CO guide');
-        if (result.source === 'ai') history.push({ role: 'user', content: fields.message }, { role: 'assistant', content: result.message });
+        message(log, 'assistant', result.message, 'AI assistant');
+        history.push({ role: 'user', content: fields.message }, { role: 'assistant', content: result.message });
         if (history.length > 8) history.splice(0, history.length - 8);
-        get('.chat-intro').hidden = true;
-        get('.question-prompts').hidden = true;
+        assistant.querySelector('.chat-intro').hidden = true;
+      }
+      if (action === 'follow-up') {
+        await api('follow-up', { ...fields, id: requestId(action, fields) });
+        followUpSent = true;
+        followUpForm.hidden = true;
+        get('#chat-away').hidden = true;
+        setStatus('Got it. Your request is in Chris’s inbox. He’ll be in touch by email.', true);
       }
       if (action === 'live-start') {
         const id = requestId(action, fields);
@@ -210,11 +244,18 @@
       }
       pending.delete(action);
       form.reset();
-      if (mode === view && action !== 'live-send' && action !== 'book') setStatus('');
+      if (mode === view && action !== 'live-send' && action !== 'book' && action !== 'follow-up') setStatus('');
       if (mode === 'live' && action === 'live-start') refreshLive();
       if (mode === 'assistant' && action === 'ask') scrollLatest();
     } catch (error) {
       if (mode !== view) return;
+      if (action === 'ask' && (!error.status || error.status >= 500)) {
+        assistantAvailable = false;
+        const note = followUpForm.querySelector('textarea');
+        if (!note.value && fields.message.length <= note.maxLength) note.value = fields.message;
+        setMode('follow-up');
+        return;
+      }
       if (action === 'book' && error.status === 409) await getSlots();
       setStatus(error.message || 'Couldn’t send. Try again.');
     } finally {
@@ -236,14 +277,6 @@
   }
   for (const form of widget.querySelectorAll('[data-chat-form]')) {
     form.addEventListener('submit', (event) => { event.preventDefault(); submit(form); });
-  }
-  const ask = get('[data-chat-form="ask"]');
-  for (const prompt of widget.querySelectorAll('[data-topic]')) {
-    prompt.addEventListener('click', () => {
-      if (sending) return;
-      ask.elements.namedItem('message').value = prompt.textContent;
-      submit(ask, prompt.dataset.topic);
-    });
   }
   get('[data-new-live]').addEventListener('click', () => { forgetLive(); setStatus(''); startForm.querySelector('textarea').focus(); });
   setInterval(() => { if (document.visibilityState === 'visible' && !sending) refreshLive(); }, 5000);
