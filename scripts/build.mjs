@@ -153,9 +153,9 @@ const pages = {
         <h2>Property inquiries</h2>
         <p>The offer form prepares a draft in your email app. If you choose to send it, we receive the information you include, which may be your contact details, property address, property type, or notes about the property. We use it to respond to your inquiry and discuss the property. Please leave account numbers and identity documents out of your first message.</p>
         <h2>Questions for Chris</h2>
-        <p>When you ask the AI assistant a question, we send the question and recent chat messages to our AI provider to answer. When you request a live chat or book a call, we store the information you provide in Supabase so Chris can respond or contact you. We use technical request information to limit repeated submissions. Please leave sensitive personal information out of the chat.</p>
+        <p>When you leave a message for Chris, request a live chat, or book a call, we store the information you provide in Supabase so he can contact you. When AI answers are available, we send the question and recent chat messages to our AI provider to answer. We use technical request information to limit repeated submissions. Please leave sensitive personal information out of the chat.</p>
         <h2>Website and email providers</h2>
-        <p>Cloudflare hosts the site and processes technical request information. The signup uses request information to limit repeated submissions. Supabase stores signup and delivery records, and Resend sends the guide email.</p>
+        <p>Cloudflare hosts the site and processes technical request information. We use this information to limit repeated submissions. Supabase stores requests and delivery records. Resend delivers seller guide emails and chat follow-ups.</p>
         <h2>Questions about your information</h2>
         <p>Email <a href="${mail}">${email}</a> to ask about information you shared through this site or request a correction or deletion.</p>
       </div>`
@@ -314,8 +314,8 @@ function layout(path, page) {
   <link rel="apple-touch-icon" href="/apple-touch-icon.png" sizes="180x180">
   <link rel="stylesheet" href="/assets/site.css?v=footer-credit-2">
   <script src="/assets/site.js" defer></script>
-  <link rel="stylesheet" href="/assets/questions.css?v=glass-chat-3">
-  <script src="/assets/questions.js?v=glass-chat-2" defer></script>
+  <link rel="stylesheet" href="/assets/questions.css?v=glass-chat-4">
+  <script src="/assets/questions.js?v=glass-chat-4" defer></script>
 </head>
 <body${path === '/' ? ' class="home"' : ''}>
   <a class="skip" href="#main">Skip to content</a>
@@ -341,20 +341,22 @@ function questionWidget() {
   const stars = '<svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="M10.5 2.5 12.7 8.8 19 11 12.7 13.2 10.5 19.5 8.3 13.2 2 11 8.3 8.8Z"/><path d="m19 2 1 3 3 1-3 1-1 3-1-3-3-1 3-1Z"/></svg>';
   return `<aside class="question-widget" aria-label="Contact Chris" hidden>
     <button class="question-launch" type="button" aria-expanded="false" aria-controls="question-panel"><span class="question-orb">${stars}</span><span>Chat</span></button>
-    <section class="question-panel" id="question-panel" role="dialog" aria-labelledby="question-title" hidden>
-      <header class="question-header">
-        <span class="question-orb">${stars}</span>
-        <div><h2 id="question-title">Home Buyers CO</h2><p>AI assistant</p></div>
-        <button class="question-close" type="button" aria-label="Close chat">×</button>
-      </header>
+    <section class="question-panel" id="question-panel" role="dialog" aria-label="Home Buyers CO chat" hidden>
+      <button class="question-close" type="button" aria-label="Close chat">×</button>
       <div class="question-content">
-        <div data-chat-view="assistant">
+        <div data-chat-view="follow-up">
+          <p class="chat-intro chat-away" id="chat-away">Chris is away from chat right now. Leave your email and I’ll pass it along to him so he can get in touch.</p>
+          <form class="question-form" data-chat-form="follow-up" aria-describedby="chat-away">
+            <label for="chat-followup-email">Your email</label>
+            <input id="chat-followup-email" type="email" name="email" autocomplete="email" maxlength="254" required>
+            <label for="chat-followup-note">Message <span>(optional)</span></label>
+            <textarea id="chat-followup-note" name="message" rows="2" maxlength="1000"></textarea>
+            <button class="question-send" type="submit">Send to Chris</button>
+          </form>
+        </div>
+        <div data-chat-view="assistant" hidden>
           <div class="chat-log" role="log" aria-live="polite"></div>
           <p class="chat-intro">What would you like to know about selling your property?</p>
-          <div class="question-prompts" aria-label="Suggested questions" role="group">
-            <button type="button" data-topic="offer">How does a cash offer work?</button>
-            <button type="button" data-topic="repairs">Can I sell my house as-is?</button>
-          </div>
           <div class="chat-actions"><button type="button" data-open-chat="live">Talk with Chris live</button>
             <button type="button" data-open-chat="booking">Book a call</button></div>
           <form class="question-form chat-compose" data-chat-form="ask">

@@ -49,10 +49,47 @@ test('the public chat uses only approved facts and caps provider calls', async (
   assert.deepEqual(seen, ['/rest/v1/rpc/claim_chris_chat_rate', '/rest/v1/rpc/claim_chris_chat_rate', '/rest/v1/chris_inbox_preferences', '/v1/responses']);
   const limited = await handleChrisChat(chat('ask', { message: 'A question' }), env, () => Response.json(false));
   assert.equal(limited.status, 429);
-  const fallback = await handleChrisChat(chat('ask', { message: 'Can I sell as-is?', topic: 'repairs' }), {}, () => assert.fail('No external requests without a key'));
-  assert.equal((await fallback.json()).source, 'guide');
+  const fallback = await handleChrisChat(chat('ask', { message: 'Can I sell as-is?' }), {}, () => assert.fail('No external requests without a key'));
+  assert.equal(fallback.status, 503);
+  const availability = await handleChrisChat(chat('availability'), {}, () => assert.fail('Availability should not call upstream services'));
+  assert.deepEqual(await availability.json(), { assistant: false });
   const blocked = await handleChrisChat(chat('ask', { message: 'Wrong origin' }, 'https://example.test'), env, () => assert.fail('Cross-origin request'));
   assert.equal(blocked.status, 403);
+});
+
+test('a follow-up reaches the inbox first, then forwards the question to Chris with a visitor Reply-To', async () => {
+  const request = () => chat('follow-up', { id, email: ' visitor@example.test ', message: 'How can we sell a rental?' });
+  const send = async (input, options) => {
+    const url = new URL(input);
+    if (url.pathname.endsWith('/claim_chris_chat_rate')) return Response.json(true);
+    const body = JSON.parse(options.body);
+    if (url.pathname.endsWith('/website_questions') && options.method === 'POST') {
+      assert.equal(body.request_kind, 'follow_up');
+      assert.equal(body.email, 'visitor@example.test');
+      assert.match(body.question, /How can we sell a rental/);
+      return Response.json([{ id }]);
+    }
+    if (url.pathname.endsWith('/website_questions')) {
+      assert.equal(options.method, 'PATCH');
+      assert.equal(body.owner_alert_id, 'follow-up-alert');
+      return Response.json([{ id }]);
+    }
+    assert.equal(url.origin, 'https://api.resend.com');
+    assert.deepEqual(body.to, [owner.email]);
+    assert.equal(body.reply_to, 'visitor@example.test');
+    assert.match(body.text, /How can we sell a rental/);
+    assert.match(body.text, /homebuyersco\.com\/chris-inbox/);
+    assert.equal(options.headers['Idempotency-Key'], 'website-follow-up/' + id);
+    return Response.json({ id: 'follow-up-alert' });
+  };
+  const response = await handleChrisChat(request(), env, send);
+  assert.equal(response.status, 201);
+  assert.deepEqual(await response.json(), { saved: true });
+  const failure = await handleChrisChat(request(), env, (input, options) => {
+    if (new URL(input).origin === 'https://api.resend.com') return new Response(null, { status: 503 });
+    return send(input, options);
+  });
+  assert.deepEqual(await failure.json(), { saved: true });
 });
 
 test('a live conversation requires a matching visitor token and returns only public transcript fields', async () => {
