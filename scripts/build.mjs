@@ -152,6 +152,8 @@ const pages = {
         <p>When you request the guide, we use your email address to send the guide and its download link. We record the signup, when it was made, and whether our email provider accepted delivery. The signup is for this one email.</p>
         <h2>Property inquiries</h2>
         <p>The offer form prepares a draft in your email app. If you choose to send it, we receive the information you include, which may be your contact details, property address, property type, or notes about the property. We use it to respond to your inquiry and discuss the property. Please leave account numbers and identity documents out of your first message.</p>
+        <h2>Questions for Chris</h2>
+        <p>When you send a question through the website chat, we save the question, your email address, and the time it was sent in Supabase so Chris can review it and reply by email. We also use technical request information to limit repeated submissions.</p>
         <h2>Website and email providers</h2>
         <p>Cloudflare hosts the site and processes technical request information. The signup uses request information to limit repeated submissions. Supabase stores signup and delivery records, and Resend sends the guide email.</p>
         <h2>Questions about your information</h2>
@@ -312,6 +314,8 @@ function layout(path, page) {
   <link rel="apple-touch-icon" href="/apple-touch-icon.png" sizes="180x180">
   <link rel="stylesheet" href="/assets/site.css?v=footer-credit-2">
   <script src="/assets/site.js" defer></script>
+  <link rel="stylesheet" href="/assets/questions.css">
+  <script src="/assets/questions.js" defer></script>
 </head>
 <body${path === '/' ? ' class="home"' : ''}>
   <a class="skip" href="#main">Skip to content</a>
@@ -328,8 +332,41 @@ function layout(path, page) {
     <p>Want a website like mine? <a class="footer-credit-chat" href="https://boomautomatic.com/work-with-patric/">Chat with Pat</a>.</p>
     <p class="footer-credit-powered">Powered by <a href="https://boomautomatic.com/">${boomAutomaticMark}<span>Boom Automatic</span></a></p>
   </div></footer>
+  ${questionWidget()}
 </body>
 </html>`;
+}
+
+function questionWidget() {
+  const stars = '<svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="M10.5 2.5 12.7 8.8 19 11 12.7 13.2 10.5 19.5 8.3 13.2 2 11 8.3 8.8Z"/><path d="m19 2 1 3 3 1-3 1-1 3-1-3-3-1 3-1Z"/></svg>';
+  return `<aside class="question-widget" aria-label="Contact Chris" hidden>
+    <button class="question-launch" type="button" aria-expanded="false" aria-controls="question-panel"><span class="question-orb">${stars}</span> Ask Chris</button>
+    <section class="question-panel" id="question-panel" role="dialog" aria-labelledby="question-title" hidden>
+      <header class="question-header">
+        <span class="question-orb">${stars}</span>
+        <div><h2 id="question-title">Ask Chris</h2><p>Home Buyers CO</p></div>
+        <button class="question-close" type="button" aria-label="Close Ask Chris">×</button>
+      </header>
+      <div class="question-content">
+        <form class="question-form">
+          <p>Have a question about selling your property? Send it to Chris and he can reply by email.</p>
+          <div class="question-prompts" aria-label="Suggested questions" role="group">
+            <button type="button">How does a cash offer work?</button>
+            <button type="button">Can I sell my house as-is?</button>
+          </div>
+          <label for="question-message">Your question</label>
+          <textarea id="question-message" name="question" rows="3" minlength="3" maxlength="1200" required></textarea>
+          <label for="question-email">Your email</label>
+          <input id="question-email" name="email" type="email" autocomplete="email" maxlength="254" required>
+          <input name="website" type="text" tabindex="-1" autocomplete="off" hidden>
+          <button class="question-send" type="submit">Send question</button>
+        </form>
+        <p class="question-status" role="status" tabindex="-1"></p>
+        <button class="question-again" type="button" hidden>Ask another question</button>
+        <p class="question-links"><a href="/privacy-policy/">Privacy</a><a href="${mail}">Email us</a></p>
+      </div>
+    </section>
+  </aside>`;
 }
 
 await rm('dist', { recursive: true, force: true });
@@ -353,6 +390,9 @@ export default {
     }
     if (url.pathname === '/api/seller-resources') {
       return onRequest({ request, env });
+    }
+    if (url.pathname === '/api/website-questions') {
+      return handleWebsiteQuestion(request, env);
     }
     if (url.pathname === downloadPath) {
       return downloadGuide({ request, env }, guidePdf);
