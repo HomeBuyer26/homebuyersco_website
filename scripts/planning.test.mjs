@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { handlePlanning } from '../functions/api/planning.js';
+import { handlePlanning, handleWebsiteQuestion } from '../functions/api/planning.js';
 
 const origin = 'https://homebuyersco.com';
 const owner = 'thehomebuyerscompany@gmail.com';
@@ -107,4 +107,50 @@ test('password reset never issues a dashboard cookie and binds the account after
   assert.deepEqual(calls, ['/auth/v1/verify','/auth/v1/user','/auth/v1/logout','/auth/v1/admin/users/' + id]);
   assert.equal(response.headers.get('Location'), '/planning/?password=set');
   assert.match(response.headers.get('Set-Cookie'), /Max-Age=0/);
+});
+
+test('a public question is delivered to Supabase with a private rate bucket', async () => {
+  const values = { id, email: ' Visitor@example.test ', question: ' Can I sell as-is? ' };
+  const path = '/api/website-questions';
+  const headers = { 'CF-Connecting-IP': '203.0.113.12' };
+  const submitted = request(path, values, headers);
+  const response = await handleWebsiteQuestion(submitted, env, async (url, options) => {
+    assert.equal(url.pathname, '/rest/v1/rpc/submit_website_question');
+    assert.equal(options.headers.apikey, env.SUPABASE_SECRET_KEY);
+    const { question_id, reply_email, message, request_bucket } = JSON.parse(options.body);
+    assert.deepEqual([question_id, reply_email, message], [id, 'visitor@example.test', 'Can I sell as-is?']);
+    assert.match(request_bucket, /^[0-9a-f]{64}$/);
+    return Response.json('saved');
+  });
+  assert.equal(response.status, 201);
+  assert.deepEqual(await response.json(), { sent: true });
+  for (const invalid of [
+    request(path, values, { ...headers, Origin: 'https://example.test' }),
+    request(path, { ...values, question: '😀'.repeat(1200) }, headers),
+    request(path, { ...values, website: 'spam' }, headers)
+  ]) {
+    assert.equal((await handleWebsiteQuestion(invalid, env, () => assert.fail('Invalid submission reached Supabase'))).status, 400);
+  }
+  const limited = await handleWebsiteQuestion(request(path, values, headers), env, () => Response.json('limited'));
+  assert.equal(limited.status, 429);
+  const unavailable = await handleWebsiteQuestion(request(path, values, headers), env, () => new Response(null, { status: 500 }));
+  assert.equal(unavailable.status, 503);
+});
+
+test('only the authenticated Planning owner can see website questions, rendered as plain text', async () => {
+  const path = '/planning/questions/';
+  const denied = await handlePlanning(request(path), env, () => assert.fail('Public request reached Supabase'));
+  assert.equal(denied.status, 303);
+  const questions = await handlePlanning(request(path, null, { Cookie: cookie('password') }), env, async (url, options) => {
+    if (url.pathname === '/auth/v1/user') return Response.json(user);
+    assert.equal(url.pathname, '/rest/v1/website_questions');
+    assert.equal(options.headers.Authorization, 'Bearer ' + token('password'));
+    assert.notEqual(options.headers.apikey, env.SUPABASE_SECRET_KEY);
+    return Response.json([{ email: 'visitor@example.test', question: '<b>Sell as-is?</b>', created_at: '2026-12-07T23:10:00Z' }]);
+  });
+  assert.equal(questions.status, 200);
+  const html = await questions.text();
+  assert.match(html, /mailto:visitor@example\.test/);
+  assert.match(html, /&lt;b&gt;Sell as-is\?&lt;\/b&gt;/);
+  assert.doesNotMatch(html, /<b>Sell as-is/);
 });

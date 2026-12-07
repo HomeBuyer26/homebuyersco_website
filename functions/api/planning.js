@@ -12,6 +12,7 @@ const planningStages = {
 };
 const planningLeadPath = '/rest/v1/planning_dot_deals';
 const planningEditPath = '/rest/v1/planning_leads';
+const planningQuestionsPath = '/rest/v1/website_questions';
 const planningFields = 'id,source_ref,title,source,source_status,market,stage,property_address,contact_name,contact_email,contact_phone,next_action,follow_up_on,notes,owner_notes,recorded_on,updated_at';
 
 const planningEscape = (input) => String(input ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -241,6 +242,47 @@ async function planningMetric(env, send, path, params, jwt) {
   }
 }
 
+export async function handleWebsiteQuestion(request, env, send = fetch) {
+  const reply = (body, status, headers) => Response.json(body, {
+    status, headers: { 'Cache-Control': 'no-store', ...headers }
+  });
+  if (request.method !== 'POST') return reply({ error: 'Use POST.' }, 405, { Allow: 'POST' });
+  if (new URL(request.url).origin !== planningOrigin) return reply({ error: 'Use the live website.' }, 403);
+  const form = await planningForm(request);
+  if (!form) return reply({ error: 'Invalid form.' }, 400);
+
+  const id = form.get('id');
+  const email = planningEmail(form);
+  const question = form.get('question')?.trim();
+  if (!planningUuid.test(id ?? '') || !email || email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)
+      || !question || question.length < 3 || question.length > 1200 || form.get('website')
+      || /\x00/.test(email + question)) {
+    return reply({ error: 'Check your email and question.' }, 400);
+  }
+
+  const address = request.headers.get('CF-Connecting-IP');
+  const secret = env.SUPABASE_SECRET_KEY;
+  if (!address || !secret?.startsWith('sb_secret_')) return reply({ error: 'Please try again.' }, 503);
+  try {
+    const day = new Date().toISOString().slice(0, 10);
+    const encoder = new TextEncoder();
+    const key = await crypto.subtle.importKey('raw', encoder.encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+    const digest = await crypto.subtle.sign('HMAC', key, encoder.encode('website-questions\n' + day + '\n' + address));
+    const bucket = Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join('');
+    const response = await planningData(env, send, '/rest/v1/rpc/submit_website_question', {
+      method: 'POST', body: { question_id: id, reply_email: email, message: question, request_bucket: bucket }
+    });
+    if (response.ok) {
+      const outcome = await response.json();
+      if (outcome === 'saved') return reply({ sent: true }, 201);
+      if (outcome === 'limited') return reply({ error: 'Too many questions.' }, 429, { 'Retry-After': '3600' });
+    }
+  } catch {
+    return reply({ error: 'Please try again.' }, 503);
+  }
+  return reply({ error: 'Please try again.' }, 503);
+}
+
 async function planningTraffic(env, send, day) {
   if (!env.CLOUDFLARE_ANALYTICS_TOKEN) return null;
   try {
@@ -290,7 +332,29 @@ async function planningYoutube(env, send) {
 }
 
 function planningShell(active, title, subtitle, content) {
-  return planningPage(title, `<div class="shell"><aside class="rail"><a class="wordmark" href="/"><img src="/assets/home-buyers-wordmark-clean.png" alt="Home Buyers CO"></a><p class="rail-label">Sales planning</p><nav aria-label="Planning"><a href="/planning/"${active === 'overview' ? ' aria-current="page"' : ''}><span aria-hidden="true">▦</span> Overview</a><a href="/planning/leads/"${active === 'leads' ? ' aria-current="page"' : ''}><span aria-hidden="true">▤</span> Leads</a></nav><div class="rail-foot"><div class="avatar" aria-hidden="true">CB</div><span>${planningName}</span><form method="post" action="/planning/sign-out/"><button type="submit">Sign out</button></form></div></aside><main class="workspace"><header class="workspace-head"><div><p class="section-label">Private workspace</p><h1>${planningEscape(title)}</h1><p>${planningEscape(subtitle)}</p></div><div class="today">${planningDay(planningToday())}</div></header>${content}</main></div>`, { screen: 'dashboard' });
+  return planningPage(title, `<div class="shell"><aside class="rail"><a class="wordmark" href="/"><img src="/assets/home-buyers-wordmark-clean.png" alt="Home Buyers CO"></a><p class="rail-label">Sales planning</p><nav aria-label="Planning"><a href="/planning/"${active === 'overview' ? ' aria-current="page"' : ''}><span aria-hidden="true">▦</span> Overview</a><a href="/planning/leads/"${active === 'leads' ? ' aria-current="page"' : ''}><span aria-hidden="true">▤</span> Leads</a><a href="/planning/questions/"${active === 'questions' ? ' aria-current="page"' : ''}><span aria-hidden="true">✦</span> Questions</a></nav><div class="rail-foot"><div class="avatar" aria-hidden="true">CB</div><span>${planningName}</span><form method="post" action="/planning/sign-out/"><button type="submit">Sign out</button></form></div></aside><main class="workspace"><header class="workspace-head"><div><p class="section-label">Private workspace</p><h1>${planningEscape(title)}</h1><p>${planningEscape(subtitle)}</p></div><div class="today">${planningDay(planningToday())}</div></header>${content}</main></div>`, { screen: 'dashboard' });
+}
+
+async function planningQuestions(url, jwt, env, send) {
+  const pageSize = 20;
+  const page = Math.min(10000, Math.max(1, Math.floor(Number(url.searchParams.get('page'))) || 1));
+  const response = await planningData(env, send, planningQuestionsPath, {
+    jwt, count: true,
+    params: { select: 'email,question,created_at', order: 'created_at.desc,id.desc', limit: pageSize, offset: (page - 1) * pageSize }
+  });
+  if (!response.ok) throw new Error('Could not load questions.');
+  const rows = await response.json();
+  const chicagoTime = new Intl.DateTimeFormat('en-US', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'America/Chicago' });
+  const list = rows.map(({ email, question, created_at }) => {
+    const replyTo = 'mailto:' + encodeURIComponent(email).replace('%40', '@');
+    return `<article class="panel"><div class="panel-head"><h2>${planningEscape(email)}</h2><time datetime="${planningEscape(created_at)}">${planningEscape(chicagoTime.format(new Date(created_at)))}</time></div><p class="source-notes">${planningEscape(question)}</p><a href="${replyTo}">Reply by email →</a></article>`;
+  }).join('');
+  const total = planningCount(response);
+  const previous = page > 1 ? `<a href="/planning/questions/?page=${page - 1}">← Previous</a>` : '';
+  const next = page * pageSize < total ? `<a href="/planning/questions/?page=${page + 1}">Next →</a>` : '';
+  const pagination = previous || next ? `<nav class="pagination" aria-label="Question pages"><div>${previous}${next}</div></nav>` : '';
+  return planningShell('questions', 'Website questions', 'Read and reply to messages from the Ask Chris button.', `
+    <div class="question-inbox">${list || '<div class="panel empty"><strong>No questions here yet.</strong></div>'}</div>${pagination}`);
 }
 
 function planningStat(label, value, hint, icon) {
@@ -419,6 +483,7 @@ export async function handlePlanning(request, env, send = fetch) {
       ? planningLogin(url.searchParams.get('password') === 'set' ? 'Password saved. You can sign in now.' : '')
       : planningRedirect(planningRoot);
     if (path === planningRoot) return await planningOverview(identity, env, send);
+    if (path === '/planning/questions/') return await planningQuestions(url, identity, env, send);
     if (path === '/planning/leads/') return await planningLeads(url, identity, env, send);
     const id = path.split('/')[3];
     if (path === '/planning/leads/' + id + '/' && planningUuid.test(id)) return await planningLead(id, url, identity, env, send);

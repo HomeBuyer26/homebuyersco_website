@@ -32,7 +32,12 @@ test('generated pages serve preserved routes, metadata and valid local links', a
   assert.match(ownerSection, /Chris Beckman owns The Home Buyers Company/);
   for (const route of routes) {
     const html = await readFile('dist' + route + 'index.html', 'utf8');
-    const publicCopy = (route === '/' ? html.replace(ownerSection, '') : html).replace(/\bclass="[^"]*"/g, '');
+    assert.match(html, /aria-controls="question-panel"[^>]*>.*Ask Chris<\/button>/, route);
+    const publicCopy = html
+      .replace(/<aside class="question-widget"[\s\S]*?<\/aside>/, '')
+      .replace(/<h2>Questions for Chris<\/h2>\s*<p>[^<]*<\/p>/, '')
+      .replace(route === '/' ? ownerSection : '', '')
+      .replace(/\bclass="[^"]*"/g, '');
     assert.doesNotMatch(publicCopy, /\b(?:Chris|Beckman)\b/i, route);
   }
   assert.ok(home.includes('Get a cash offer'));
@@ -78,6 +83,7 @@ test('review builds add search indexing directives', async () => {
     const worker = await readFile('dist/_worker.js', 'utf8');
     assert.match(worker, /await env\.ASSETS\.fetch\(request\)/);
     assert.match(worker, /downloadGuide\(\{ request, env \}, guidePdf\)/);
+    assert.match(worker, /url\.pathname === '\/api\/website-questions'/);
   } finally {
     execFileSync(process.execPath, ['scripts/build.mjs'], {
       env: { ...process.env, REVIEW_NOINDEX: '0' }

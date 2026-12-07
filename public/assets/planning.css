@@ -103,6 +103,9 @@ td small { display: block; margin-top: .22rem; color: var(--muted); }
 .back { display: inline-block; margin-bottom: .9rem; }
 .panel h3 { margin-top: 1rem; font-size: .88rem; }
 .source-notes { white-space: pre-line; overflow-wrap: anywhere; color: var(--muted); font-size: .89rem; margin-top: .3rem; }
+.question-inbox { display: grid; gap: 1rem; }
+.question-inbox h2 { overflow-wrap: anywhere; min-width: 0; }
+.question-inbox time { color: var(--muted); font-size: .8rem; }
 .standalone { width: min(100% - 2rem, 42rem); margin: 10vh auto; }
 .standalone a { display: inline-block; margin-top: .55rem; }
 @media (max-width: 65rem) { .shell { grid-template-columns: 12rem 1fr; } }

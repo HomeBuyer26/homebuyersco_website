@@ -43,6 +43,12 @@ Redeploy after adding the variables. Use a test inbox you control to verify inbo
 
 [Pages variables and secrets](https://developers.cloudflare.com/pages/configuration/build-configuration/#environment-variables) · [Supabase API keys](https://supabase.com/docs/guides/api/api-keys) · [Resend sender domains](https://resend.com/docs/dashboard/domains/introduction)
 
+## Ask Chris
+
+The Ask Chris button accepts questions on `homebuyersco.com`. Run [the website questions migration](supabase/website-questions.sql) in the Home Buyers CO Supabase project before deployment. The Pages endpoint uses the existing `SUPABASE_SECRET_KEY` binding.
+
+Chris can open [Questions in Sales Planning](https://homebuyersco.com/planning/questions/) with his existing Planning sign-in, then use the reply link on each message.
+
 ## Add a verified purchase
 
 Add approved local photos under `public/assets/` and list each property in `content/properties.json`. Required fields are `title`, `description`, `image` (for example `/assets/property-name.webp`), `alt`, `source`, `imageSource`, and `verification`. Use only public source URLs or non-sensitive source references. Keep addresses and seller information private unless approved for publication. Record who confirmed that Chris purchased the property in a private source record and use only a non-sensitive reference in this public repository.
