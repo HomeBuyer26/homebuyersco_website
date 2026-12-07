@@ -153,7 +153,7 @@ const pages = {
         <h2>Property inquiries</h2>
         <p>The offer form prepares a draft in your email app. If you choose to send it, we receive the information you include, which may be your contact details, property address, property type, or notes about the property. We use it to respond to your inquiry and discuss the property. Please leave account numbers and identity documents out of your first message.</p>
         <h2>Questions for Chris</h2>
-        <p>When you send a question through the website chat, we save the question, your email address, and the time it was sent in Supabase so Chris can review it and reply by email. We also use technical request information to limit repeated submissions.</p>
+        <p>When you ask the AI assistant a question, we send the question and recent chat messages to our AI provider to answer. When you request a live chat or book a call, we store the information you provide in Supabase so Chris can respond or contact you. We use technical request information to limit repeated submissions. Please leave sensitive personal information out of the chat.</p>
         <h2>Website and email providers</h2>
         <p>Cloudflare hosts the site and processes technical request information. The signup uses request information to limit repeated submissions. Supabase stores signup and delivery records, and Resend sends the guide email.</p>
         <h2>Questions about your information</h2>
@@ -314,8 +314,8 @@ function layout(path, page) {
   <link rel="apple-touch-icon" href="/apple-touch-icon.png" sizes="180x180">
   <link rel="stylesheet" href="/assets/site.css?v=footer-credit-2">
   <script src="/assets/site.js" defer></script>
-  <link rel="stylesheet" href="/assets/questions.css">
-  <script src="/assets/questions.js" defer></script>
+  <link rel="stylesheet" href="/assets/questions.css?v=glass-chat-2">
+  <script src="/assets/questions.js?v=glass-chat-2" defer></script>
 </head>
 <body${path === '/' ? ' class="home"' : ''}>
   <a class="skip" href="#main">Skip to content</a>
@@ -340,30 +340,57 @@ function layout(path, page) {
 function questionWidget() {
   const stars = '<svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="M10.5 2.5 12.7 8.8 19 11 12.7 13.2 10.5 19.5 8.3 13.2 2 11 8.3 8.8Z"/><path d="m19 2 1 3 3 1-3 1-1 3-1-3-3-1 3-1Z"/></svg>';
   return `<aside class="question-widget" aria-label="Contact Chris" hidden>
-    <button class="question-launch" type="button" aria-expanded="false" aria-controls="question-panel"><span class="question-orb">${stars}</span> Ask Chris</button>
+    <button class="question-launch" type="button" aria-expanded="false" aria-controls="question-panel"><span class="question-orb">${stars}</span> Chat</button>
     <section class="question-panel" id="question-panel" role="dialog" aria-labelledby="question-title" hidden>
       <header class="question-header">
         <span class="question-orb">${stars}</span>
-        <div><h2 id="question-title">Ask Chris</h2><p>Home Buyers CO</p></div>
-        <button class="question-close" type="button" aria-label="Close Ask Chris">×</button>
+        <div><h2 id="question-title">Home Buyers CO</h2><p>AI assistant</p></div>
+        <button class="question-close" type="button" aria-label="Close chat">×</button>
       </header>
       <div class="question-content">
-        <form class="question-form">
-          <p>Have a question about selling your property? Send it to Chris and he can reply by email.</p>
+        <div data-chat-view="assistant">
+          <div class="chat-log" role="log" aria-live="polite"></div>
+          <p class="chat-intro">What would you like to know about selling your property?</p>
           <div class="question-prompts" aria-label="Suggested questions" role="group">
-            <button type="button">How does a cash offer work?</button>
-            <button type="button">Can I sell my house as-is?</button>
+            <button type="button" data-topic="offer">How does a cash offer work?</button>
+            <button type="button" data-topic="repairs">Can I sell my house as-is?</button>
           </div>
-          <label for="question-message">Your question</label>
-          <textarea id="question-message" name="question" rows="3" minlength="3" maxlength="1200" required></textarea>
-          <label for="question-email">Your email</label>
-          <input id="question-email" name="email" type="email" autocomplete="email" maxlength="254" required>
-          <input name="website" type="text" tabindex="-1" autocomplete="off" hidden>
-          <button class="question-send" type="submit">Send question</button>
-        </form>
+          <div class="chat-actions"><button type="button" data-open-chat="live">Talk with Chris live</button>
+            <button type="button" data-open-chat="booking">Book a call</button></div>
+          <form class="question-form chat-compose" data-chat-form="ask">
+            <label class="chat-sr" for="question-message">Your question</label>
+            <textarea id="question-message" name="message" rows="2" maxlength="1200" placeholder="Ask a question…" required></textarea>
+            <button class="question-send" type="submit">Send</button>
+          </form>
+        </div>
+        <div data-chat-view="live" hidden>
+          <button class="chat-back" type="button" data-open-chat="assistant">← AI chat</button>
+          <div class="chat-log" role="log" aria-live="polite"></div>
+          <form class="question-form" data-chat-form="live-start">
+            <p>Send Chris a message. Leave your email if you’d like him to follow up when he’s away.</p>
+            <label for="live-message">Your message</label><textarea id="live-message" name="message" rows="2" maxlength="1000" required></textarea>
+            <label for="live-email">Email <span>(optional)</span></label><input id="live-email" type="email" name="email" autocomplete="email" maxlength="254">
+            <button class="question-send" type="submit">Start live chat</button>
+          </form>
+          <form class="question-form chat-compose" data-chat-form="live-send" hidden>
+            <label class="chat-sr" for="live-next">Message Chris</label><textarea id="live-next" name="message" rows="2" maxlength="1200" placeholder="Message Chris…" required></textarea>
+            <button class="question-send" type="submit">Send</button>
+          </form>
+          <button class="question-again" type="button" data-new-live hidden>Start another chat</button>
+        </div>
+        <div data-chat-view="booking" hidden>
+          <button class="chat-back" type="button" data-open-chat="assistant">← AI chat</button>
+          <form class="question-form" data-chat-form="book" hidden>
+            <label for="call-slot">Available times <span id="call-zone"></span></label>
+            <select id="call-slot" name="start" required></select>
+            <label for="call-email">Email</label><input id="call-email" type="email" name="email" autocomplete="email" maxlength="254" required>
+            <label for="call-phone">Phone number for the call</label><input id="call-phone" type="tel" name="phone" autocomplete="tel" maxlength="32" required>
+            <label for="call-note">Anything Chris should know? <span>(optional)</span></label><textarea id="call-note" name="message" rows="2" maxlength="900"></textarea>
+            <button class="question-send" type="submit">Confirm booking</button>
+          </form>
+        </div>
         <p class="question-status" role="status" tabindex="-1"></p>
-        <button class="question-again" type="button" hidden>Ask another question</button>
-        <p class="question-links"><a href="/privacy-policy/">Privacy</a><a href="${mail}">Email us</a></p>
+        <p class="question-links"><a href="/privacy-policy/">Privacy</a></p>
       </div>
     </section>
   </aside>`;
@@ -375,8 +402,10 @@ await cp('public', 'dist', { recursive: true });
 if (reviewNoIndex) await appendFile('dist/_headers', '  X-Robots-Tag: noindex, nofollow\n');
 const handler = await readFile('functions/api/seller-resources.js', 'utf8');
 const planningHandler = await readFile('functions/api/planning.js', 'utf8');
+const inboxHandler = await readFile('functions/api/chris-inbox.js', 'utf8');
+const chatHandler = await readFile('functions/api/chris-chat.js', 'utf8');
 const guidePdf = await readFile('content/home-buyers-co-seller-prep-guide.pdf', 'base64');
-await writeFile('dist/_worker.js', handler + '\n' + planningHandler + `
+await writeFile('dist/_worker.js', [handler, planningHandler, inboxHandler, chatHandler].join('\n') + `
 const guidePdf = ${JSON.stringify(guidePdf)};
 export default {
   async fetch(request, env) {
@@ -388,11 +417,17 @@ export default {
     if (url.pathname === '/planning' || url.pathname.startsWith('/planning/')) {
       return handlePlanning(request, env);
     }
+    if (url.pathname === '/chris-inbox' || (url.pathname.startsWith('/chris-inbox/') && url.pathname !== '/chris-inbox/manifest.webmanifest')) {
+      return handleChrisInbox(request, env);
+    }
     if (url.pathname === '/api/seller-resources') {
       return onRequest({ request, env });
     }
     if (url.pathname === '/api/website-questions') {
       return handleWebsiteQuestion(request, env);
+    }
+    if (url.pathname === '/api/chris-chat') {
+      return handleChrisChat(request, env);
     }
     if (url.pathname === downloadPath) {
       return downloadGuide({ request, env }, guidePdf);

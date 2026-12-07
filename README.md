@@ -43,11 +43,13 @@ Redeploy after adding the variables. Use a test inbox you control to verify inbo
 
 [Pages variables and secrets](https://developers.cloudflare.com/pages/configuration/build-configuration/#environment-variables) · [Supabase API keys](https://supabase.com/docs/guides/api/api-keys) · [Resend sender domains](https://resend.com/docs/dashboard/domains/introduction)
 
-## Ask Chris
+## Website chat and Chris’s Inbox
 
-The Ask Chris button accepts questions on `homebuyersco.com`. Run [the website questions migration](supabase/website-questions.sql) in the Home Buyers CO Supabase project before deployment. The Pages endpoint uses the existing `SUPABASE_SECRET_KEY` binding.
+The Chat button offers AI answers, Talk with Chris live, and Book a call on `homebuyersco.com`. Apply [website questions](supabase/website-questions.sql) followed by [Chris’s Inbox](supabase/chris-inbox.sql) in the Home Buyers CO Supabase project. The Pages backend uses the existing `SUPABASE_SECRET_KEY` binding for public requests. The owner signs in with the existing Planning account and can add [Chris’s Inbox](https://homebuyersco.com/chris-inbox/) to the iPhone Home Screen.
 
-Chris can open [Questions in Sales Planning](https://homebuyersco.com/planning/questions/) with his existing Planning sign-in, then use the reply link on each message.
+Set `OPENAI_API_KEY` as an encrypted production secret in the `homebuyersco-review` Pages project. It must come from an API project with billing enabled. The default model is `gpt-5-mini`. With no key configured, the suggested questions show the website guide and the live chat and call options are still available. The assistant uses published website facts and approved public knowledge saved by Chris in Settings.
+
+Chris can respond in the visitor’s live chat or send an email reply using the existing `RESEND_API_KEY` and `RESOURCE_FROM_EMAIL` bindings. Set the working hours and time zone in Settings before enabling instant bookings. Until then, Book a call sends a callback request to the inbox. Appointments use the Home Buyers CO website calendar. Outlook, Zoom and phone push settings require separate connections.
 
 ## Add a verified purchase
 

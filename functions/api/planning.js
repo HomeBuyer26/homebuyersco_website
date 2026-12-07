@@ -124,23 +124,32 @@ async function planningIdentity(request, send) {
   if (response.status === 401 || response.status === 403) return null;
   if (!response.ok) throw new Error('Supabase Auth unavailable.');
   const user = await response.json();
-  return user.email === planningOwner && user.email_confirmed_at && user.app_metadata?.planning_owner === true ? token : null;
+  return planningIsOwner(user) ? token : null;
 }
 
-async function planningSignIn(form, send) {
+function planningIsOwner(user) {
+  return user?.email === planningOwner && user.email_confirmed_at && user.app_metadata?.planning_owner === true;
+}
+
+async function planningAuthenticate(form, send) {
   const password = form.get('password') ?? '';
-  const failed = () => planningLogin('The email or password was incorrect. Try again or request a password link.', 401);
-  if (planningEmail(form) !== planningOwner || !password || password.length > 128) return failed();
+  if (planningEmail(form) !== planningOwner || !password || password.length > 128) return { status: 401 };
   const response = await planningAuth('/auth/v1/token?grant_type=password', {
     body: { email: planningOwner, password }, send
   });
-  if (response.status === 429) return planningLogin('Too many attempts. Wait a few minutes and try again.', 429);
   if (response.status >= 500) throw new Error('Supabase Auth unavailable.');
-  if (!response.ok) return failed();
+  if (!response.ok) return { status: response.status === 429 ? 429 : 401 };
   const login = await response.json();
   const token = login.access_token;
-  if (login.user?.email !== planningOwner || !login.user.email_confirmed_at || login.user.app_metadata?.planning_owner !== true ||
-      !planningToken.test(token) || !planningHasPassword(token)) return failed();
+  if (!planningIsOwner(login.user) || !planningToken.test(token) || !planningHasPassword(token)) return { status: 401 };
+  return { status: 200, login };
+}
+
+async function planningSignIn(form, send) {
+  const { status, login } = await planningAuthenticate(form, send);
+  if (status === 429) return planningLogin('Too many attempts. Wait a few minutes and try again.', 429);
+  if (!login) return planningLogin('The email or password was incorrect. Try again or request a password link.', 401);
+  const token = login.access_token;
   return planningRedirect(planningRoot, planningSessionCookie(token, Math.min(login.expires_in || 3600, 3600)));
 }
 
@@ -346,15 +355,15 @@ async function planningQuestions(url, jwt, env, send) {
   const rows = await response.json();
   const chicagoTime = new Intl.DateTimeFormat('en-US', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'America/Chicago' });
   const list = rows.map(({ email, question, created_at }) => {
-    const replyTo = 'mailto:' + encodeURIComponent(email).replace('%40', '@');
-    return `<article class="panel"><div class="panel-head"><h2>${planningEscape(email)}</h2><time datetime="${planningEscape(created_at)}">${planningEscape(chicagoTime.format(new Date(created_at)))}</time></div><p class="source-notes">${planningEscape(question)}</p><a href="${replyTo}">Reply by email →</a></article>`;
+    const replyTo = email ? 'mailto:' + encodeURIComponent(email).replace('%40', '@') : '';
+    return `<article class="panel"><div class="panel-head"><h2>${planningEscape(email || 'Website visitor')}</h2><time datetime="${planningEscape(created_at)}">${planningEscape(chicagoTime.format(new Date(created_at)))}</time></div><p class="source-notes">${planningEscape(question)}</p>${replyTo ? `<a href="${replyTo}">Reply by email →</a>` : ''}</article>`;
   }).join('');
   const total = planningCount(response);
   const previous = page > 1 ? `<a href="/planning/questions/?page=${page - 1}">← Previous</a>` : '';
   const next = page * pageSize < total ? `<a href="/planning/questions/?page=${page + 1}">Next →</a>` : '';
   const pagination = previous || next ? `<nav class="pagination" aria-label="Question pages"><div>${previous}${next}</div></nav>` : '';
   return planningShell('questions', 'Website questions', 'Read and reply to messages from the Ask Chris button.', `
-    <div class="question-inbox">${list || '<div class="panel empty"><strong>No questions here yet.</strong></div>'}</div>${pagination}`);
+    <p><a href="/chris-inbox/">Open Chris’s Inbox →</a></p><div class="question-inbox">${list || '<div class="panel empty"><strong>No questions here yet.</strong></div>'}</div>${pagination}`);
 }
 
 function planningStat(label, value, hint, icon) {
@@ -468,7 +477,11 @@ export async function handlePlanning(request, env, send = fetch) {
       if (path === '/planning/sign-in/') return await planningSignIn(form, send);
       if (path === '/planning/password-email/') return await planningSendLink(form, env, send);
       if (path === '/planning/set-password/') return await planningSetPassword(form, env, send);
-      if (path === '/planning/sign-out/') return planningRedirect(planningRoot, planningSessionCookie('', 0));
+      if (path === '/planning/sign-out/') {
+        const response = planningRedirect(planningRoot, planningSessionCookie('', 0));
+        response.headers.append('Set-Cookie', '__Secure-homebuyers-inbox-refresh=; Path=/chris-inbox/; Max-Age=0; Secure; HttpOnly; SameSite=Lax');
+        return response;
+      }
       const id = path.split('/')[3];
       if (path === '/planning/leads/' + id + '/' && planningUuid.test(id)) {
         const identity = await planningIdentity(request, send);
