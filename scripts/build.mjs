@@ -314,7 +314,7 @@ function layout(path, page) {
   <link rel="apple-touch-icon" href="/apple-touch-icon.png" sizes="180x180">
   <link rel="stylesheet" href="/assets/site.css?v=footer-credit-2">
   <script src="/assets/site.js" defer></script>
-  <link rel="stylesheet" href="/assets/questions.css?v=glass-chat-2">
+  <link rel="stylesheet" href="/assets/questions.css?v=glass-chat-3">
   <script src="/assets/questions.js?v=glass-chat-2" defer></script>
 </head>
 <body${path === '/' ? ' class="home"' : ''}>
@@ -340,7 +340,7 @@ function layout(path, page) {
 function questionWidget() {
   const stars = '<svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="M10.5 2.5 12.7 8.8 19 11 12.7 13.2 10.5 19.5 8.3 13.2 2 11 8.3 8.8Z"/><path d="m19 2 1 3 3 1-3 1-1 3-1-3-3-1 3-1Z"/></svg>';
   return `<aside class="question-widget" aria-label="Contact Chris" hidden>
-    <button class="question-launch" type="button" aria-expanded="false" aria-controls="question-panel"><span class="question-orb">${stars}</span> Chat</button>
+    <button class="question-launch" type="button" aria-expanded="false" aria-controls="question-panel"><span class="question-orb">${stars}</span><span>Chat</span></button>
     <section class="question-panel" id="question-panel" role="dialog" aria-labelledby="question-title" hidden>
       <header class="question-header">
         <span class="question-orb">${stars}</span>
