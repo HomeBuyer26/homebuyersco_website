@@ -1,0 +1,13 @@
+{
+  "id": "/chris-inbox/",
+  "name": "Chris’s Inbox · Home Buyers CO",
+  "short_name": "Chris’s Inbox",
+  "start_url": "/chris-inbox/",
+  "scope": "/chris-inbox/",
+  "display": "standalone",
+  "background_color": "#0c1215",
+  "theme_color": "#101719",
+  "icons": [
+    { "src": "/apple-touch-icon.png", "sizes": "180x180", "type": "image/png" }
+  ]
+}

@@ -9,7 +9,7 @@ function json(body, status = 200, headers = {}) {
   return Response.json(body, { status, headers: { 'Cache-Control': 'no-store', ...headers } });
 }
 
-async function smallJson(request) {
+async function smallJson(request, maxBytes = 1024) {
   const reader = request.body?.getReader();
   if (!reader) return null;
   const decoder = new TextDecoder();
@@ -19,7 +19,7 @@ async function smallJson(request) {
     const { done, value } = await reader.read();
     if (done) return JSON.parse(text + decoder.decode());
     size += value.byteLength;
-    if (size > 1024) {
+    if (size > maxBytes) {
       await reader.cancel();
       return null;
     }
