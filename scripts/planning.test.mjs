@@ -157,7 +157,7 @@ test('only the authenticated Planning owner can see website questions, rendered 
 });
 
 
-const facebookSecret = 's'.repeat(48);
+const facebookSecret = 'test-7!'; // Existing short secrets must still authenticate.
 const facebookEnv = { ...env, ONE_STOP_SOCIAL_WEBHOOK_SECRET: facebookSecret };
 const facebookSample = {
   post_url: 'https://m.facebook.com/groups/example/posts/123456/?mibextid=tracking&comment_id=654',

@@ -591,7 +591,7 @@ export async function handleFacebookLeadWebhook(request, env, send = fetch) {
   if (request.method !== 'POST') return reply(405, { error: 'Use POST.' }, { Allow: 'POST' });
   if (new URL(request.url).origin !== planningOrigin) return reply(404, { error: 'Unavailable.' });
   const secret = env.ONE_STOP_SOCIAL_WEBHOOK_SECRET;
-  if (typeof secret !== 'string' || secret.length < 32 || !env.SUPABASE_SECRET_KEY) {
+  if (typeof secret !== 'string' || secret.length === 0 || !env.SUPABASE_SECRET_KEY) {
     return reply(503, { error: 'Webhook is unavailable.' });
   }
   const signature = request.headers.get('X-Webhook-Signature');
