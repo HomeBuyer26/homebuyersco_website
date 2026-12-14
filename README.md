@@ -75,7 +75,9 @@ The public indexed copy was used to verify what the business publishes. Testimon
 
 Sales Planning has a private Facebook leads queue at `/planning/facebook/`. Apply [the Facebook leads SQL](supabase/planning-facebook-leads.sql) in Supabase and add a random secret of at least 32 characters as `ONE_STOP_SOCIAL_WEBHOOK_SECRET` in the Cloudflare Pages production environment.
 
-Send each match as a JSON POST to `https://homebuyersco.com/api/one-stop-social` with `Authorization: Bearer <secret>` or `X-Webhook-Secret: <secret>`. The receiver expects this normalized shape. If the sender uses other field names or has no custom-header support, map an exported sample through a trusted relay that sets the secret header on the server.
+In One Stop Social, choose **Notifications → Add Webhook → Other / custom endpoint**. Use `https://homebuyersco.com/api/one-stop-social` and enter the same secret in the vendor’s **Webhook Secret** field. The receiver verifies an HMAC-SHA256 `X-Webhook-Signature` over the exact request body (hex, with or without `sha256=`), then maps the vendor’s `scan_completed` event and `leads[]` entries. Confirm the real sender’s signature format and a complete authorized delivery in a controlled test before relying on live lead imports. Never send an unsigned request, put the secret in a URL, or use a public webhook inspector with lead data.
+
+A trusted relay can still send one normalized match as a JSON POST to the same URL using `Authorization: Bearer <secret>` or `X-Webhook-Secret: <secret>`. Here is the relay shape:
 
 ```json
 {

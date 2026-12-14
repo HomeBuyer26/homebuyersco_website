@@ -528,26 +528,60 @@ async function facebookDigest(value) {
   return new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(value)));
 }
 
-async function facebookPayload(request) {
+async function facebookWebhookBytes(request) {
   const reader = request.body?.getReader();
   if (!reader) return null;
-  const decoder = new TextDecoder();
-  let size = 0;
-  let raw = '';
+  const chunks = [];
+  let length = 0;
   try {
     for (;;) {
       const { done, value } = await reader.read();
-      if (done) return JSON.parse(raw + decoder.decode());
-      size += value.length;
-      if (size > 48_000) {
+      if (done) break;
+      length += value.length;
+      if (length > 1_048_576) {
         await reader.cancel();
         return null;
       }
-      raw += decoder.decode(value, { stream: true });
+      chunks.push(value);
     }
   } catch {
     return null;
   }
+  const raw = new Uint8Array(length);
+  let offset = 0;
+  for (const chunk of chunks) {
+    raw.set(chunk, offset);
+    offset += chunk.length;
+  }
+  return raw;
+}
+
+async function facebookSignatureValid(secret, header, raw) {
+  const match = /^(?:sha256=)?([a-f\d]{64})$/i.exec(header);
+  if (!match) return false;
+  const signature = Uint8Array.from(match[1].match(/../g), (hex) => parseInt(hex, 16));
+  const key = await crypto.subtle.importKey(
+    'raw', new TextEncoder().encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['verify']
+  );
+  return crypto.subtle.verify('HMAC', key, signature, raw);
+}
+
+async function facebookWebhookRow(input) {
+  const postUrl = facebookPermalink(input?.post_url);
+  const postText = facebookText(input?.post_text, 8000);
+  const comment = facebookText(input?.comment_text, 4000);
+  if (!postUrl || (!postText && !comment)) return null;
+  const [temperature, reason] = facebookSignals(postText + '\n' + comment);
+  const observed = facebookText(input.posted_at, 64);
+  const posted = /^\d{4}-\d\d-\d\dT/.test(observed) ? new Date(observed) : null;
+  const sourceRef = Array.from(await facebookDigest(postUrl), (byte) => byte.toString(16).padStart(2, '0')).join('');
+  return {
+    source_ref: sourceRef, post_url: postUrl, post_text: postText, comment_text: comment,
+    author_name: facebookText(input.author_name, 120), group_name: facebookText(input.group_name, 160),
+    market: facebookText(input.market, 120), summary: facebookText(input.summary, 500),
+    temperature, temperature_reason: reason,
+    posted_at: posted && Number.isFinite(posted.getTime()) ? posted.toISOString() : null
+  };
 }
 
 export async function handleFacebookLeadWebhook(request, env, send = fetch) {
@@ -560,40 +594,58 @@ export async function handleFacebookLeadWebhook(request, env, send = fetch) {
   if (typeof secret !== 'string' || secret.length < 32 || !env.SUPABASE_SECRET_KEY) {
     return reply(503, { error: 'Webhook is unavailable.' });
   }
-  const credential = request.headers.get('Authorization')?.match(/^Bearer (.+)$/i)?.[1] ??
-    request.headers.get('X-Webhook-Secret') ?? '';
-  if (!credential || credential.length > 512) return reply(401, { error: 'Invalid credentials.' });
-  const [expected, actual] = await Promise.all([facebookDigest(secret), facebookDigest(credential)]);
-  const difference = expected.reduce((value, byte, index) => value | (byte ^ actual[index]), 0);
-  if (difference) return reply(401, { error: 'Invalid credentials.' });
+  const signature = request.headers.get('X-Webhook-Signature');
+  let raw;
+  if (signature != null) {
+    if (!/^(?:sha256=)?[a-f\d]{64}$/i.test(signature)) return reply(401, { error: 'Invalid credentials.' });
+    raw = await facebookWebhookBytes(request);
+    if (raw === null) return reply(413, { error: 'Payload is missing or too large.' });
+    if (!await facebookSignatureValid(secret, signature, raw)) return reply(401, { error: 'Invalid credentials.' });
+  } else {
+    const credential = request.headers.get('Authorization')?.match(/^Bearer (.+)$/i)?.[1] ??
+      request.headers.get('X-Webhook-Secret') ?? '';
+    if (!credential || credential.length > 512) return reply(401, { error: 'Invalid credentials.' });
+    const [expected, actual] = await Promise.all([facebookDigest(secret), facebookDigest(credential)]);
+    const difference = expected.reduce((value, byte, index) => value | (byte ^ actual[index]), 0);
+    if (difference) return reply(401, { error: 'Invalid credentials.' });
+  }
   if (request.headers.get('Content-Type')?.split(';')[0].trim().toLowerCase() !== 'application/json') {
     return reply(415, { error: 'Use application/json.' });
   }
+  raw ??= await facebookWebhookBytes(request);
+  if (raw === null) return reply(413, { error: 'Payload is missing or too large.' });
+  let input;
+  try {
+    input = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(raw));
+  } catch {
+    return reply(400, { error: 'Invalid JSON.' });
+  }
 
-  const input = await facebookPayload(request);
-  const postUrl = facebookPermalink(input?.post_url);
-  const postText = facebookText(input?.post_text, 8000);
-  const comment = facebookText(input?.comment_text, 4000);
-  if (!postUrl || (!postText && !comment)) return reply(400, { error: 'A Facebook post URL and post or comment text are required.' });
-  const [temperature, reason] = facebookSignals(postText + '\n' + comment);
-  const observed = facebookText(input.posted_at, 64);
-  const posted = /^\d{4}-\d\d-\d\dT/.test(observed) ? new Date(observed) : null;
-  const sourceRef = Array.from(await facebookDigest(postUrl), (byte) => byte.toString(16).padStart(2, '0')).join('');
-  const summary = facebookText(input.summary, 500);
+  const native = signature != null;
+  if (native && (input?.event !== 'scan_completed' || !Array.isArray(input.leads))) {
+    return reply(400, { error: 'A scan_completed event and leads array are required.' });
+  }
+  if (native && input.leads.length > 250) return reply(413, { error: 'Too many leads in one delivery.' });
+  const candidates = native ? input.leads.map((lead) => ({
+    post_url: lead?.url, post_text: lead?.text, author_name: lead?.author,
+    group_name: lead?.group_name, posted_at: lead?.created_at
+  })) : [input];
+  const rows = (await Promise.all(candidates.map(facebookWebhookRow))).filter(Boolean);
+  const unique = [...new Map(rows.map((row) => [row.source_ref, row])).values()];
+  if (!unique.length) {
+    if (native && !candidates.length) return reply(200, { accepted: true, received: 0 });
+    return reply(400, { error: 'A Facebook post URL and post or comment text are required.' });
+  }
+
   try {
     const url = new URL(facebookLeadPath, planningProject);
     url.search = new URLSearchParams({ on_conflict: 'source_ref' });
     const saved = await send(url, {
       method: 'POST',
       headers: { apikey: env.SUPABASE_SECRET_KEY, 'Content-Type': 'application/json', Prefer: 'resolution=ignore-duplicates,return=minimal' },
-      body: JSON.stringify({
-        source_ref: sourceRef, post_url: postUrl, post_text: postText, comment_text: comment,
-        author_name: facebookText(input.author_name, 120), group_name: facebookText(input.group_name, 160),
-        market: facebookText(input.market, 120), summary, temperature, temperature_reason: reason,
-        posted_at: posted && Number.isFinite(posted.getTime()) ? posted.toISOString() : null
-      }), signal: AbortSignal.timeout(5150)
+      body: JSON.stringify(native ? unique : unique[0]), signal: AbortSignal.timeout(5150)
     });
-    if (saved.ok) return reply(200, { accepted: true });
+    if (saved.ok) return reply(200, native ? { accepted: true, received: unique.length, skipped: candidates.length - rows.length } : { accepted: true });
   } catch {
     // Leave transient failures retryable.
   }

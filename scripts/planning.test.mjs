@@ -1,3 +1,4 @@
+import { createHmac } from 'node:crypto';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { handleFacebookLeadWebhook, handlePlanning, handleWebsiteQuestion } from '../functions/api/planning.js';
@@ -237,4 +238,46 @@ test('Facebook lead status saves with the owner token and rejects cross-origin u
   });
   assert.equal(updated.status, 303);
   assert.equal(updated.headers.get('Location'), '/planning/facebook/?status=all&saved=1#facebook-' + id);
+});
+
+
+test('One Stop Social signed batches map vendor fields and reject tampering before writing', async () => {
+  const item = {
+    post_id: '1000_2222', group_name: 'Fictional Waco Sellers', author: 'Synthetic Test',
+    text: 'I own a house in Waco and want to sell as-is this week.',
+    url: 'https://www.facebook.com/groups/1000/posts/2222/',
+    created_at: '2026-12-14T01:00:00.000Z', intent: 'promotion'
+  };
+  const batch = { event: 'scan_completed', scan_id: 'synthetic-only', leads: [
+    item, { ...item, url: item.url + '?mibextid=tracking' },
+    { ...item, url: 'https://example.invalid/groups/1000/posts/2211/' }
+  ] };
+  const raw = JSON.stringify(batch);
+  const sign = (body) => createHmac('sha256', facebookSecret).update(body).digest('hex');
+  const signed = (body, signature) => new Request(origin + '/api/one-stop-social', {
+    method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Webhook-Signature': signature }, body
+  });
+  const reject = () => assert.fail('Invalid webhook attempted to write');
+  assert.equal((await handleFacebookLeadWebhook(signed(raw + ' ', sign(raw)), facebookEnv, reject)).status, 401);
+  assert.equal((await handleFacebookLeadWebhook(signed(raw, 'not-a-signature'), facebookEnv, reject)).status, 401);
+  const empty = JSON.stringify({ event: 'scan_completed', leads: [] });
+  assert.deepEqual(await (await handleFacebookLeadWebhook(signed(empty, sign(empty)), facebookEnv, reject)).json(), { accepted: true, received: 0 });
+  let calls = 0;
+  const response = await handleFacebookLeadWebhook(signed(raw, 'sha256=' + sign(raw)), facebookEnv, async (url, options) => {
+    calls++;
+    assert.equal(url.pathname, '/rest/v1/planning_facebook_leads');
+    const [row, ...rest] = JSON.parse(options.body);
+    assert.equal(rest.length, 0);
+    assert.equal(row.author_name, item.author);
+    assert.equal(row.group_name, item.group_name);
+    assert.equal(row.post_text, item.text);
+    assert.equal(row.post_url, item.url.replace(/\/$/, ''));
+    assert.equal(row.posted_at, item.created_at);
+    assert.equal(row.status, undefined);
+    assert.equal(options.headers.Prefer, 'resolution=ignore-duplicates,return=minimal');
+    return new Response(null, { status: 201 });
+  });
+  assert.equal(calls, 1);
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), { accepted: true, received: 1, skipped: 1 });
 });
