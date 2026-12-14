@@ -70,3 +70,23 @@ The showcase renders the three illustrative entries in `content/showcase-example
 | [Original Home Buyers CO logo](https://homebuyersco.com/wp-content/uploads/2025/09/995d2a5a-1400-4a16-af9c-1e002915f22a.png) | Original wordmark used in the site header, footer, email, and PDF | The artwork is displayed cropped to the wordmark. The source image is preserved as published |
 
 The public indexed copy was used to verify what the business publishes. Testimonials, transaction counts, nationwide coverage, turnaround times, cost figures and guarantees were left out pending verification.
+
+## Facebook leads from One Stop Social
+
+Sales Planning has a private Facebook leads queue at `/planning/facebook/`. Apply [the Facebook leads SQL](supabase/planning-facebook-leads.sql) in Supabase and add a random secret of at least 32 characters as `ONE_STOP_SOCIAL_WEBHOOK_SECRET` in the Cloudflare Pages production environment.
+
+In One Stop Social, choose **Notifications → Add Webhook → Other / custom endpoint**. Use `https://homebuyersco.com/api/one-stop-social` and enter the same secret in the vendor’s **Webhook Secret** field. The receiver verifies an HMAC-SHA256 `X-Webhook-Signature` over the exact request body (hex, with or without `sha256=`), then maps the vendor’s `scan_completed` event and `leads[]` entries. Confirm the real sender’s signature format and a complete authorized delivery in a controlled test before relying on live lead imports. Never send an unsigned request, put the secret in a URL, or use a public webhook inspector with lead data.
+
+A trusted relay can still send one normalized match as a JSON POST to the same URL using `Authorization: Bearer <secret>` or `X-Webhook-Secret: <secret>`. Here is the relay shape:
+
+```json
+{
+  "post_url": "https://www.facebook.com/groups/example/posts/123456/",
+  "post_text": "Looking to sell my house in Waco as-is. Need to sell this week.",
+  "group_name": "Example Waco property group",
+  "market": "Waco, TX",
+  "posted_at": "2026-12-13T19:00:00-06:00"
+}
+```
+
+Include `post_text` or `comment_text`. Optional fields are `author_name`, `group_name`, `market`, `summary`, and an ISO 8601 `posted_at`. For a matched comment, use a post permalink with the `comment_id` query parameter when available. A 200 response acknowledges a new or previously delivered permalink. The queue ranks leads from the text and offers editable reply suggestions. Paste and submit your chosen reply on Facebook, then mark the lead contacted in Planning.

@@ -1,6 +1,7 @@
+import { createHmac } from 'node:crypto';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { handlePlanning, handleWebsiteQuestion } from '../functions/api/planning.js';
+import { handleFacebookLeadWebhook, handlePlanning, handleWebsiteQuestion } from '../functions/api/planning.js';
 
 const origin = 'https://homebuyersco.com';
 const owner = 'thehomebuyerscompany@gmail.com';
@@ -153,4 +154,130 @@ test('only the authenticated Planning owner can see website questions, rendered 
   assert.match(html, /mailto:visitor@example\.test/);
   assert.match(html, /&lt;b&gt;Sell as-is\?&lt;\/b&gt;/);
   assert.doesNotMatch(html, /<b>Sell as-is/);
+});
+
+
+const facebookSecret = 's'.repeat(48);
+const facebookEnv = { ...env, ONE_STOP_SOCIAL_WEBHOOK_SECRET: facebookSecret };
+const facebookSample = {
+  post_url: 'https://m.facebook.com/groups/example/posts/123456/?mibextid=tracking&comment_id=654',
+  post_text: 'Looking to sell my house as-is in Waco. Need to sell this week.',
+  comment_text: 'Closing by Friday would be ideal.',
+  market: 'Waco, TX'
+};
+const facebookRequest = (body, secret) => new Request(origin + '/api/one-stop-social', {
+  method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + secret },
+  body: JSON.stringify(body)
+});
+
+test('Facebook webhook authenticates before writing, deduplicates and preserves the comment link', async () => {
+  const reject = () => assert.fail('Invalid webhook attempted to write');
+  assert.equal((await handleFacebookLeadWebhook(facebookRequest(facebookSample, 'incorrect'), facebookEnv, reject)).status, 401);
+  assert.equal((await handleFacebookLeadWebhook(facebookRequest({ ...facebookSample, post_url: 'https://facebook.com.evil.test/groups/example/posts/123456/' }, facebookSecret), facebookEnv, reject)).status, 400);
+  assert.equal((await handleFacebookLeadWebhook(facebookRequest({ ...facebookSample, post_url: 'https://www.facebook.com/l.php?u=https://evil.test' }, facebookSecret), facebookEnv, reject)).status, 400);
+
+  let firstRef;
+  for (const post_url of [facebookSample.post_url, 'https://www.facebook.com/groups/example/posts/123456?comment_id=654']) {
+    const response = await handleFacebookLeadWebhook(facebookRequest({ ...facebookSample, post_url }, facebookSecret), facebookEnv, async (url, options) => {
+      assert.equal(url.pathname, '/rest/v1/planning_facebook_leads');
+      assert.equal(url.searchParams.get('on_conflict'), 'source_ref');
+      assert.equal(options.headers.Prefer, 'resolution=ignore-duplicates,return=minimal');
+      const body = JSON.parse(options.body);
+      assert.match(body.source_ref, /^[a-f0-9]{64}$/);
+      if (firstRef) assert.equal(body.source_ref, firstRef);
+      firstRef = body.source_ref;
+      assert.equal(body.post_url, 'https://www.facebook.com/groups/example/posts/123456?comment_id=654');
+      assert.equal(body.temperature, 'hot');
+      assert.equal(body.comment_text, facebookSample.comment_text);
+      assert.equal(body.status, undefined);
+      return new Response(null, { status: 201 });
+    });
+    assert.deepEqual(await response.json(), { accepted: true });
+  }
+});
+
+test('Facebook queue requires the owner password session and escapes untrusted post content', async () => {
+  const path = '/planning/facebook/';
+  const rejected = await handlePlanning(request(path, null, { Cookie: cookie('otp') }), env, () => assert.fail('Invalid session queried Supabase'));
+  assert.equal(rejected.status, 303);
+  const authorized = await handlePlanning(request(path + '?temperature=hot', null, { Cookie: cookie('password') }), env, async (url, options) => {
+    if (url.pathname === '/auth/v1/user') return Response.json(user);
+    assert.equal(url.pathname, '/rest/v1/planning_facebook_leads');
+    assert.equal(url.searchParams.get('temperature'), 'eq.hot');
+    assert.equal(url.searchParams.get('status'), 'eq.new');
+    assert.equal(options.headers.Authorization, 'Bearer ' + token('password'));
+    return Response.json([{
+      id, post_url: facebookSample.post_url, post_text: '<script>attack()</script>',
+      comment_text: facebookSample.comment_text, status: 'new', temperature: 'hot',
+      temperature_reason: 'A test reason', group_name: 'Waco sellers'
+    }], { headers: { 'Content-Range': '0-0/1' } });
+  });
+  assert.equal(authorized.status, 200);
+  assert.match(authorized.headers.get('Cache-Control'), /private, no-store/);
+  const html = await authorized.text();
+  assert.match(html, /&lt;script&gt;attack\(\)&lt;\/script&gt;/);
+  assert.doesNotMatch(html, /<script>attack\(\)/);
+  assert.match(html, /Copy reply &amp; open post/);
+  assert.match(html, /Closing by Friday would be ideal/);
+  assert.match(html, /Open Facebook post/);
+  assert.match(html, /Mark contacted/);
+});
+
+test('Facebook lead status saves with the owner token and rejects cross-origin updates', async () => {
+  const path = '/planning/facebook/' + id + '/';
+  const blocked = await handlePlanning(request(path, { status: 'contacted' }, { Origin: 'https://other.test', Cookie: cookie('password') }), env, () => assert.fail('Cross-origin mutation'));
+  assert.equal(blocked.status, 403);
+  const updated = await handlePlanning(request(path, { status: 'contacted' }, { Cookie: cookie('password') }), env, async (url, options) => {
+    if (url.pathname === '/auth/v1/user') return Response.json(user);
+    assert.equal(url.pathname, '/rest/v1/planning_facebook_leads');
+    assert.equal(url.searchParams.get('id'), 'eq.' + id);
+    assert.equal(options.method, 'PATCH');
+    assert.equal(options.headers.Authorization, 'Bearer ' + token('password'));
+    assert.equal(JSON.parse(options.body).status, 'contacted');
+    return Response.json([{ id }]);
+  });
+  assert.equal(updated.status, 303);
+  assert.equal(updated.headers.get('Location'), '/planning/facebook/?status=all&saved=1#facebook-' + id);
+});
+
+
+test('One Stop Social signed batches map vendor fields and reject tampering before writing', async () => {
+  const item = {
+    post_id: '1000_2222', group_name: 'Fictional Waco Sellers', author: 'Synthetic Test',
+    text: 'I own a house in Waco and want to sell as-is this week.',
+    url: 'https://www.facebook.com/groups/1000/posts/2222/',
+    created_at: '2026-12-14T01:00:00.000Z', intent: 'promotion'
+  };
+  const batch = { event: 'scan_completed', scan_id: 'synthetic-only', leads: [
+    item, { ...item, url: item.url + '?mibextid=tracking' },
+    { ...item, url: 'https://example.invalid/groups/1000/posts/2211/' }
+  ] };
+  const raw = JSON.stringify(batch);
+  const sign = (body) => createHmac('sha256', facebookSecret).update(body).digest('hex');
+  const signed = (body, signature) => new Request(origin + '/api/one-stop-social', {
+    method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Webhook-Signature': signature }, body
+  });
+  const reject = () => assert.fail('Invalid webhook attempted to write');
+  assert.equal((await handleFacebookLeadWebhook(signed(raw + ' ', sign(raw)), facebookEnv, reject)).status, 401);
+  assert.equal((await handleFacebookLeadWebhook(signed(raw, 'not-a-signature'), facebookEnv, reject)).status, 401);
+  const empty = JSON.stringify({ event: 'scan_completed', leads: [] });
+  assert.deepEqual(await (await handleFacebookLeadWebhook(signed(empty, sign(empty)), facebookEnv, reject)).json(), { accepted: true, received: 0 });
+  let calls = 0;
+  const response = await handleFacebookLeadWebhook(signed(raw, 'sha256=' + sign(raw)), facebookEnv, async (url, options) => {
+    calls++;
+    assert.equal(url.pathname, '/rest/v1/planning_facebook_leads');
+    const [row, ...rest] = JSON.parse(options.body);
+    assert.equal(rest.length, 0);
+    assert.equal(row.author_name, item.author);
+    assert.equal(row.group_name, item.group_name);
+    assert.equal(row.post_text, item.text);
+    assert.equal(row.post_url, item.url.replace(/\/$/, ''));
+    assert.equal(row.posted_at, item.created_at);
+    assert.equal(row.status, undefined);
+    assert.equal(options.headers.Prefer, 'resolution=ignore-duplicates,return=minimal');
+    return new Response(null, { status: 201 });
+  });
+  assert.equal(calls, 1);
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), { accepted: true, received: 1, skipped: 1 });
 });
