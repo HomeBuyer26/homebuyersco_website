@@ -425,6 +425,9 @@ export default {
     if (url.pathname === '/api/seller-resources') {
       return onRequest({ request, env });
     }
+    if (url.pathname === '/api/one-stop-social') {
+      return handleFacebookLeadWebhook(request, env);
+    }
     if (url.pathname === '/api/website-questions') {
       return handleWebsiteQuestion(request, env);
     }
