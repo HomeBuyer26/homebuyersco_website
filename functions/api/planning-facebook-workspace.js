@@ -59,7 +59,7 @@ export function facebookLeadEdits(form) {
   return edits;
 }
 
-function contactForLead(lead) {
+export function contactForLead(lead) {
   const extracted = facebookSourceContact(lead);
   return {
     name: lead.contact_name || lead.author_name || '',
@@ -69,35 +69,11 @@ function contactForLead(lead) {
   };
 }
 
-function offerCeiling(lead) {
+export function offerCeiling(lead) {
   const inputs = [lead.resale_value, lead.repair_budget, lead.deal_costs, lead.target_profit];
   if (!inputs.every(Number.isFinite)) return null;
   const [resale, repairs, costs, profit] = inputs;
   return resale - repairs - costs - profit;
-}
-
-export function facebookCsv(rows) {
-  const columns = ['Lead ID', 'Source post URL', 'Facebook group', 'Post date UTC', 'Received UTC',
-    'Author', 'Contact name', 'Email', 'Phone', 'Facebook profile', 'Property address', 'Market',
-    'Grade', 'Owner grade', 'Temperature', 'Temperature reason', 'Stage', 'Summary', 'Next action',
-    'Follow-up date', 'Owner notes', ...Object.values(amounts), 'Offer ceiling', 'Original post', 'Comment',
-    'AI summary', ...Object.values(facebookEnrichmentFields), 'AI enriched UTC'];
-  const quote = (value) => {
-    const text = String(value ?? '');
-    return '"' + (/^[\u0000-\u0020]*[=+@-]|^[\t\r\n]/.test(text) ? "'" : '') + text.replaceAll('"', '""') + '"';
-  };
-  const data = rows.map((lead) => {
-    const insight = facebookInsight(lead);
-    const contact = contactForLead(lead);
-    return [lead.id, lead.post_url, lead.group_name, lead.posted_at, lead.received_at, lead.author_name,
-      contact.name, contact.email, contact.phone, contact.profile, lead.property_address, lead.market,
-      lead.grade || insight.grade, lead.owner_grade, facebookTemperatures[lead.temperature], lead.temperature_reason,
-      facebookStatuses[lead.status], lead.owner_summary || lead.summary || insight.summary, lead.next_action,
-      lead.follow_up_on, lead.owner_notes, ...Object.keys(amounts).map((key) => lead[key]),
-      offerCeiling(lead), lead.post_text, lead.comment_text, lead.ai_enrichment?.summary,
-      ...Object.keys(facebookEnrichmentFields).map((key) => lead.ai_enrichment?.[key]), lead.ai_enriched_at];
-  });
-  return '\uFEFF' + [columns, ...data].map((line) => line.map(quote).join(',')).join('\r\n') + '\r\n';
 }
 
 export function facebookOptions(values, selected, e) {

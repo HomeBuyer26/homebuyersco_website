@@ -1,6 +1,8 @@
 import { facebookGrades, facebookInsight, facebookSourceContact } from './planning-facebook-insights.js';
-import { facebookCsv, facebookFields, facebookLeadCard, facebookLeadEdits, facebookMonitorPage, facebookOptions, facebookStatuses, facebookTemperatures } from './planning-facebook-workspace.js';
+import { facebookFields, facebookLeadCard, facebookLeadEdits, facebookMonitorPage, facebookOptions, facebookStatuses, facebookTemperatures } from './planning-facebook-workspace.js';
 import { facebookEnrichment } from './planning-facebook-enrichment.js';
+import { planningLeadCsv } from './planning-lead-export.js';
+import { planningActivityCharts, planningActivityDays, planningYoutubePanel, planningYoutubeStats } from './planning-reporting.js';
 
 const planningOrigin = 'https://homebuyersco.com';
 const planningRoot = '/planning/';
@@ -51,7 +53,7 @@ function planningHeaders(extra = {}) {
 }
 
 function planningPage(title, content, { status = 200, screen = 'entry', script = false, facebook = false } = {}) {
-  return new Response(`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>${planningEscape(title)} | Home Buyers CO Planning</title><link rel="icon" href="/favicon.ico"><link rel="stylesheet" href="/assets/planning.css?v=facebook-2">${screen === 'dashboard' ? '<link rel="stylesheet" href="/assets/planning-dashboard.css">' : ''}${script ? '<script src="/assets/planning-password.js?v=2" defer></script>' : ''}${facebook ? '<link rel="stylesheet" href="/assets/planning-facebook.css?v=3"><script src="/assets/planning-facebook.js?v=2" defer></script>' : ''}</head><body class="${screen}">${content}</body></html>`, {
+  return new Response(`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>${planningEscape(title)} | Home Buyers CO Planning</title><link rel="icon" href="/favicon.ico"><link rel="stylesheet" href="/assets/planning.css?v=facebook-2">${screen === 'dashboard' ? '<link rel="stylesheet" href="/assets/planning-dashboard.css?v=activity">' : ''}${script ? '<script src="/assets/planning-password.js?v=2" defer></script>' : ''}${facebook ? '<link rel="stylesheet" href="/assets/planning-facebook.css?v=3"><script src="/assets/planning-facebook.js?v=2" defer></script>' : ''}</head><body class="${screen}">${content}</body></html>`, {
     status, headers: planningHeaders({ 'Content-Type': 'text/html; charset=utf-8' })
   });
 }
@@ -234,8 +236,11 @@ const planningCount = (response) => {
 };
 const planningNumber = (value) => Number.isFinite(value) ? new Intl.NumberFormat('en-US').format(value) : '—';
 const planningDay = (date) => date ? new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' }).format(new Date(date.slice(0, 10) + 'T12:00:00Z')) : '';
-const planningToday = () => {
-  const parts = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Chicago', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts();
+const planningCentralDay = new Intl.DateTimeFormat('en-US', {
+  timeZone: 'America/Chicago', year: 'numeric', month: '2-digit', day: '2-digit'
+});
+const planningToday = (date) => {
+  const parts = planningCentralDay.formatToParts(date);
   const { year, month, day } = Object.fromEntries(parts.map(({ type, value }) => [type, value]));
   return year + '-' + month + '-' + day;
 };
@@ -369,13 +374,31 @@ function planningOverviewItems(rows, empty, showDue) {
   </li>`).join('')}</ul>`;
 }
 
+async function planningActivity(days, jwt, env, send) {
+  const first = days[0];
+  try {
+    const [dot, facebook] = await Promise.all([
+      planningReadAll(planningLeadPath, { select: 'id,recorded_on', recorded_on: 'gte.' + first }, jwt, env, send),
+      // Start at UTC midnight so the query includes the full first Central day.
+      planningReadAll(facebookLeadPath, { select: 'id,received_at,grade', received_at: 'gte.' + first + 'T00:00:00Z' }, jwt, env, send)
+    ]);
+    return {
+      dot: dot.map((row) => ({ day: row.recorded_on })),
+      facebook: facebook.map((row) => ({ day: planningToday(new Date(row.received_at)), grade: row.grade }))
+    };
+  } catch {
+    return null;
+  }
+}
+
 async function planningOverview(jwt, env, send) {
   const day = planningToday();
+  const days = planningActivityDays(day);
   const active = { stage: planningOpenFilter };
   const followUps = { ...active, follow_up_on: 'lte.' + day };
   const now = new Date().toISOString();
   const rows = (path, params) => planningOptionalRows(env, send, path, jwt, params);
-  const [pipeline, due, dueLeads, highPriority, waiting, nextAppointments, scan, vm] = await Promise.all([
+  const [pipeline, due, dueLeads, highPriority, waiting, nextAppointments, scan, vm, activity, youtube] = await Promise.all([
     rows(planningPipelineData, { select: 'source,stage,total' }),
     planningMetric(env, send, planningQueueData, { select: 'id', ...followUps }, jwt),
     rows(planningQueueData, { select: planningQueueFields, ...followUps, limit: 4, order: 'follow_up_on.asc,activity_at.desc,id.asc' }),
@@ -383,7 +406,9 @@ async function planningOverview(jwt, env, send) {
     planningMetric(env, send, planningQuestionsPath, { select: 'id', inbox_status: 'eq.waiting' }, jwt),
     rows(planningAppointmentsPath, { select: 'id,title,starts_at', status: 'eq.scheduled', starts_at: 'gte.' + now, limit: 2, order: 'starts_at.asc,id.asc' }),
     rows(facebookScanPath, { select: 'reported_at,matches', order: 'reported_at.desc', limit: 1 }),
-    rows(facebookVmPath, { select: 'received_at,chrome_running', order: 'observed_at.desc', limit: 1 })
+    rows(facebookVmPath, { select: 'received_at,chrome_running', order: 'observed_at.desc', limit: 1 }),
+    planningActivity(days, jwt, env, send),
+    planningYoutubeStats(env.YOUTUBE_DATA_API_KEY, send)
   ]);
   const tally = (check) => pipeline?.filter(check).reduce((total, row) => total + row.total, 0) ?? null;
   const open = (row) => row.stage !== 'closed' && row.stage !== 'passed';
@@ -413,6 +438,7 @@ async function planningOverview(jwt, env, send) {
       ${planningStat('Inbox waiting', waiting, 'Questions and requests', '✦', planningInboxPath + '?queue=waiting')}
     </section>
     <div class="overview-grid dashboard-grid">
+      ${planningActivityCharts(days, activity)}
       <section class="panel dashboard-panel"><div class="panel-head"><h2>Follow-ups</h2><a href="${e(dueLink)}">View due →</a></div>
         ${planningOverviewItems(dueLeads, 'Nothing due today.', true)}</section>
       <section class="panel dashboard-panel"><div class="panel-head"><h2>Priority leads</h2><a href="${e(priorityLink)}">View A–B leads →</a></div>
@@ -432,6 +458,7 @@ async function planningOverview(jwt, env, send) {
       <section class="panel dashboard-panel dashboard-monitor"><div class="panel-head"><h2>Facebook group monitoring</h2><a href="${planningMonitorPath}">Groups &amp; scan health →</a></div>
         <dl class="summary"><div><dt>VM heartbeat</dt><dd>${e(vmSummary)}</dd></div><div><dt>Latest lead delivery</dt><dd>${e(scanSummary)}</dd></div></dl>
       </section>
+      ${planningYoutubePanel(youtube)}
     </div>`);
 }
 
@@ -790,13 +817,13 @@ function planningQueueFilters(params, legacy = false) {
 }
 
 const planningQueueFocus = { '': 'All leads', due: 'Follow-ups due', priority: 'Priority grades A–B', offers: 'Offers and contracts' };
-const planningExportPath = planningQueuePath + 'facebook.csv';
+const planningExportPath = planningQueuePath + 'export.csv';
 const planningFacebookDetailPath = planningQueuePath + 'facebook/';
 
 function planningQueueTools(onMonitor = false) {
   return `<nav class="queue-tools" aria-label="Lead tools">
     ${onMonitor ? '<a href="' + planningQueuePath + '">← All leads</a>' : '<a href="' + planningMonitorPath + '">Groups &amp; scan health →</a>'}
-    <a href="${planningExportPath}" download>Export Facebook CSV ↓</a>
+    <a href="${planningExportPath}" download>Export all leads CSV ↓</a>
   </nav>`;
 }
 
@@ -923,23 +950,31 @@ async function planningSaveFacebookLead(id, form, jwt, env, send) {
   return facebookBack(id, 'saved', '1');
 }
 
-async function planningFacebookExport(jwt, env, send) {
+async function planningReadAll(path, params, jwt, env, send) {
   const rows = [];
   const limit = 250;
   for (;;) {
     const previous = rows.at(-1)?.id;
-    const result = await planningData(env, send, facebookLeadPath, {
-      jwt, params: { select: facebookFields, order: 'id.asc', limit, ...(previous ? { id: 'gt.' + previous } : {}) }
+    const result = await planningData(env, send, path, {
+      jwt, params: { ...params, order: 'id.asc', limit, ...(previous ? { id: 'gt.' + previous } : {}) }
     });
-    if (!result.ok) throw new Error('Facebook export could not be read.');
+    if (!result.ok) throw new Error('Lead records could not be read.');
     const batch = await result.json();
     rows.push(...batch);
-    if (batch.length < limit) break;
+    if (batch.length < limit) return rows;
   }
-  return new Response(facebookCsv(rows), {
+}
+
+async function planningExport(jwt, env, send) {
+  const facebookExportFields = facebookFields + ',source_ref,suggested_grade,status_updated_at';
+  const [dot, facebook] = await Promise.all([
+    planningReadAll(planningLeadPath, { select: planningFields }, jwt, env, send),
+    planningReadAll(facebookLeadPath, { select: facebookExportFields }, jwt, env, send)
+  ]);
+  return new Response(planningLeadCsv(dot, facebook, planningPipelineStages), {
     headers: planningHeaders({
       'Content-Type': 'text/csv; charset=utf-8',
-      'Content-Disposition': 'attachment; filename="home-buyers-facebook-leads-' + planningToday() + '.csv"'
+      'Content-Disposition': 'attachment; filename="home-buyers-leads-' + planningToday() + '.csv"'
     })
   });
 }
@@ -1013,7 +1048,9 @@ export async function handlePlanning(request, env, send = fetch) {
     if (path === facebookQueuePath) return planningRedirect(planningQueueLink(planningQueueFilters(url.searchParams, true)));
     if (path === facebookQueuePath + 'monitor/') return planningRedirect(planningMonitorPath);
     if (path === planningMonitorPath) return await planningFacebookMonitor(identity, env, send);
-    if (path === facebookQueuePath + 'export.csv/' || path === planningExportPath + '/') return await planningFacebookExport(identity, env, send);
+    if ([planningExportPath + '/', facebookQueuePath + 'export.csv/', planningQueuePath + 'facebook.csv/'].includes(path)) {
+      return await planningExport(identity, env, send);
+    }
     const facebookId = planningFacebookId(path);
     if (facebookId && path.startsWith(facebookQueuePath)) return planningRedirect(planningFacebookDetailPath + facebookId + '/' + url.search);
     if (facebookId) return await planningFacebookDetail(facebookId, url, identity, env, send);

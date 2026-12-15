@@ -155,6 +155,8 @@ test('the legacy Questions bookmark sends the signed-in owner to the Inbox', asy
 });
 
 test('Dashboard shows the current combined pipeline and links to the active workspaces', async () => {
+  const now = new Date();
+  const date = new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Chicago', dateStyle: 'short' }).format(now);
   const replies = {
     '/auth/v1/user': user,
     '/rest/v1/planning_pipeline_totals': [
@@ -163,11 +165,23 @@ test('Dashboard shows the current combined pipeline and links to the active work
       { source: 'facebook', stage: 'closed', total: 1 }
     ],
     '/rest/v1/planning_lead_queue': [],
+    '/rest/v1/planning_dot_deals': [{ id, recorded_on: date }],
+    '/rest/v1/planning_facebook_leads': [{ id, received_at: now.toISOString(), grade: 'A' }],
     '/rest/v1/chris_inbox_appointments': [],
     '/rest/v1/planning_facebook_scan_events': [],
     '/rest/v1/planning_facebook_vm': []
   };
-  const result = await handlePlanning(request('/planning/', null, { Cookie: cookie('password') }), env, async (url, options) => {
+  const result = await handlePlanning(request('/planning/', null, { Cookie: cookie('password') }), { ...env, YOUTUBE_DATA_API_KEY: 'yt_test' }, async (url, options) => {
+    if (url.hostname === 'youtube.googleapis.com') {
+      assert.deepEqual(options.headers, { 'X-Goog-Api-Key': 'yt_test' });
+      assert.equal(url.searchParams.get('part'), 'statistics');
+      if (url.pathname.endsWith('/channels')) {
+        assert.equal(url.searchParams.get('forHandle'), 'TheWholesaleRookie');
+        return Response.json({ items: [{ statistics: { viewCount: '1904', subscriberCount: '60' } }] });
+      }
+      assert.equal(url.searchParams.get('id'), 'Z15LuJzy9gU');
+      return Response.json({ items: [{ statistics: { viewCount: '270', likeCount: '19', commentCount: '3' } }] });
+    }
     assert.equal(options.headers.Authorization, 'Bearer ' + token('password'));
     if (options.method === 'HEAD') return new Response(null, { headers: { 'Content-Range': '*/2' } });
     assert.ok(Object.hasOwn(replies, url.pathname), 'Unexpected data source ' + url.pathname);
@@ -182,6 +196,13 @@ test('Dashboard shows the current combined pipeline and links to the active work
   assert.match(html, /Inbox waiting<\/p><strong>2<\/strong>/);
   assert.match(html, /href="\/chris-inbox\/\?queue=waiting"/);
   assert.match(html, /href="\/planning\/leads\/monitor\/"/);
+  assert.match(html, /New leads by day/);
+  assert.match(html, /<strong class="figure">2<\/strong><span>leads added<\/span>/);
+  assert.match(html, /Facebook lead grades/);
+  assert.match(html, /value="1" aria-label="Grade A leads"/);
+  assert.match(html, /<dt>Views<\/dt><dd>1,904<\/dd>/);
+  assert.match(html, /<dt>Likes<\/dt><dd>19<\/dd>/);
+  assert.doesNotMatch(html, /Website visits|Email signups/);
   assert.doesNotMatch(html, /href="\/planning\/(questions|facebook)\//);
 });
 
@@ -378,23 +399,48 @@ test('One Stop Social can preflight and deliver signed JSON from its Chrome exte
   assert.equal((await accepted.json()).received, 1);
 });
 
-test('Facebook workspace exports all stages for the owner and neutralizes spreadsheet formulas', async () => {
-  const path = '/planning/facebook/export.csv';
+test('the CSV includes all Dot and Facebook leads with contact details and enrichment', async () => {
+  const path = '/planning/leads/export.csv';
   const unauthenticated = await handlePlanning(request(path), env, () => assert.fail('Export was fetched without sign-in'));
   assert.equal(unauthenticated.status, 303);
-  const response = await handlePlanning(request(path, null, { Cookie: cookie('password') }), env, async (url) => {
+  const fixture = {
+    '/rest/v1/planning_dot_deals': Array.from({ length: 7 }, (_, i) => ({
+      id: 'dot-' + i, stage: 'pending_confirmation', title: 'Dot property ' + i,
+      contact_email: 'seller@example.test', contact_phone: '2545550100', notes: 'Source note'
+    })),
+    '/rest/v1/planning_facebook_leads': Array.from({ length: 25 }, (_, i) => ({
+      id: 'facebook-' + i, contact_name: '=1+2', status: 'under_contract', post_text: 'Original, with comma',
+      contact_profile_url: 'https://www.facebook.com/profile.php?id=321', source_email: 'hidden@example.test',
+      suppress_source_contact: true, resale_value: 130000, repair_budget: 20000, deal_costs: 10000, target_profit: 26000,
+      ai_enrichment: { property: 'Single family', seller: 'Needs a fast close', terms: '$96,000 asking',
+        repairs: 'Roof repairs reported', risks: 'Verify assignability', next_step: 'Confirm address' }
+    }))
+  };
+  const response = await handlePlanning(request(path, null, { Cookie: cookie('password') }), env, async (url, options) => {
     if (url.pathname === '/auth/v1/user') return Response.json(user);
     assert.equal(url.searchParams.has('status'), false);
-    return Response.json([{ id, contact_name: '=1+2', status: 'under_contract', post_text: 'Original, with comma',
-      resale_value: 130000, repair_budget: 20000, deal_costs: 10000, target_profit: 26000 }]);
+    assert.equal(url.searchParams.has('stage'), false);
+    assert.equal(options.headers.Authorization, 'Bearer ' + token('password'));
+    assert.ok(Object.hasOwn(fixture, url.pathname));
+    return Response.json(fixture[url.pathname]);
   });
   assert.equal(response.status, 200);
-  assert.match(response.headers.get('Content-Disposition'), /attachment; filename=/);
+  assert.match(response.headers.get('Content-Disposition'), /attachment; filename="home-buyers-leads-/);
+  assert.match(response.headers.get('Cache-Control'), /private, no-store/);
   const csv = await response.text();
+  const lines = csv.trimEnd().split('\r\n');
+  assert.equal(lines.length, 33);
+  assert.equal(lines.filter((line) => line.startsWith('"dot-')).length, 7);
+  assert.equal(lines.filter((line) => line.startsWith('"facebook-')).length, 25);
   assert.match(csv, /"'=1\+2"/);
   assert.match(csv, /"Under contract"/);
-  assert.match(csv, /"74000"/);
+  assert.match(csv, /,74000,/);
   assert.match(csv, /"Original, with comma"/);
+  assert.match(csv, /"seller@example\.test"/);
+  assert.match(csv, /"2545550100"/);
+  assert.match(csv, /"https:\/\/www\.facebook\.com\/profile\.php\?id=321"/);
+  assert.match(csv, /"Verify assignability","Confirm address"/);
+  assert.doesNotMatch(csv, /hidden@example\.test/);
 });
 
 test('Lead edits validate contacts and preserve explicit zero deal costs', () => {
