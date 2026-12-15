@@ -426,7 +426,7 @@ export default {
       return handleFacebookLeadWebhook(request, env, fetch, ctx);
     }
     if (url.pathname === '/api/facebook-vm-health') {
-      return handleFacebookVmHeartbeat(request, env);
+      return handleFacebookVmHeartbeat(request, env, fetch, ctx);
     }
     if (url.pathname === '/api/website-questions') {
       return handleWebsiteQuestion(request, env);
