@@ -141,24 +141,49 @@ test('a public question is delivered to Supabase with a private rate bucket', as
   assert.equal(unavailable.status, 503);
 });
 
-test('only the authenticated Planning owner can see website questions, rendered as plain text', async () => {
+test('the legacy Questions bookmark sends the signed-in owner to the Inbox', async () => {
   const path = '/planning/questions/';
   const denied = await handlePlanning(request(path), env, () => assert.fail('Public request reached Supabase'));
   assert.equal(denied.status, 303);
-  const questions = await handlePlanning(request(path, null, { Cookie: cookie('password') }), env, async (url, options) => {
-    if (url.pathname === '/auth/v1/user') return Response.json(user);
-    assert.equal(url.pathname, '/rest/v1/website_questions');
-    assert.equal(options.headers.Authorization, 'Bearer ' + token('password'));
-    assert.notEqual(options.headers.apikey, env.SUPABASE_SECRET_KEY);
-    return Response.json([{ email: 'visitor@example.test', question: '<b>Sell as-is?</b>', created_at: '2026-12-07T23:10:00Z' }]);
+  assert.equal(denied.headers.get('Location'), '/planning/');
+  const questions = await handlePlanning(request(path, null, { Cookie: cookie('password') }), env, async (url) => {
+    assert.equal(url.pathname, '/auth/v1/user');
+    return Response.json(user);
   });
-  assert.equal(questions.status, 200);
-  const html = await questions.text();
-  assert.match(html, /mailto:visitor@example\.test/);
-  assert.match(html, /&lt;b&gt;Sell as-is\?&lt;\/b&gt;/);
-  assert.doesNotMatch(html, /<b>Sell as-is/);
+  assert.equal(questions.status, 303);
+  assert.equal(questions.headers.get('Location'), '/chris-inbox/');
 });
 
+test('Dashboard shows the current combined pipeline and links to the active workspaces', async () => {
+  const replies = {
+    '/auth/v1/user': user,
+    '/rest/v1/planning_pipeline_totals': [
+      { source: 'dot', stage: 'pending_confirmation', total: 7 },
+      { source: 'facebook', stage: 'new', total: 25 },
+      { source: 'facebook', stage: 'closed', total: 1 }
+    ],
+    '/rest/v1/planning_lead_queue': [],
+    '/rest/v1/chris_inbox_appointments': [],
+    '/rest/v1/planning_facebook_scan_events': [],
+    '/rest/v1/planning_facebook_vm': []
+  };
+  const result = await handlePlanning(request('/planning/', null, { Cookie: cookie('password') }), env, async (url, options) => {
+    assert.equal(options.headers.Authorization, 'Bearer ' + token('password'));
+    if (options.method === 'HEAD') return new Response(null, { headers: { 'Content-Range': '*/2' } });
+    assert.ok(Object.hasOwn(replies, url.pathname), 'Unexpected data source ' + url.pathname);
+    return Response.json(replies[url.pathname]);
+  });
+  assert.equal(result.status, 200);
+  const html = await result.text();
+  assert.match(html, /<h1>Dashboard<\/h1>/);
+  assert.match(html, /Open leads<\/p><strong>32<\/strong>/);
+  assert.match(html, /<strong>7<\/strong>/);
+  assert.match(html, /<strong>25<\/strong>/);
+  assert.match(html, /Inbox waiting<\/p><strong>2<\/strong>/);
+  assert.match(html, /href="\/chris-inbox\/\?queue=waiting"/);
+  assert.match(html, /href="\/planning\/leads\/monitor\/"/);
+  assert.doesNotMatch(html, /href="\/planning\/(questions|facebook)\//);
+});
 
 const facebookSecret = 'test-7!'; // Existing short secrets must still authenticate.
 const facebookEnv = { ...env, ONE_STOP_SOCIAL_WEBHOOK_SECRET: facebookSecret };
@@ -199,25 +224,43 @@ test('Facebook webhook authenticates before writing, deduplicates and preserves 
   }
 });
 
-test('Facebook queue requires the owner password session and escapes untrusted post content', async () => {
-  const path = '/planning/facebook/';
-  const rejected = await handlePlanning(request(path, null, { Cookie: cookie('otp') }), env, () => assert.fail('Invalid session queried Supabase'));
-  assert.equal(rejected.status, 303);
-  const authorized = await handlePlanning(request(path + '?temperature=hot', null, { Cookie: cookie('password') }), env, async (url, options) => {
+test('the Leads queue shares Dot and Facebook records under the password session', async () => {
+  const path = '/planning/leads/';
+  const denied = await handlePlanning(request(path, null, { Cookie: cookie('otp') }), env, () => assert.fail('Invalid session queried Supabase'));
+  assert.equal(denied.status, 303);
+  const dotId = '6c338596-42b2-4f39-81b7-aaac2c5dd555';
+  const signedIn = { Cookie: cookie('password') };
+  const alias = await handlePlanning(request('/planning/facebook/?temperature=hot', null, signedIn), env, async () => Response.json(user));
+  assert.equal(alias.status, 303);
+  const aliasUrl = new URL(alias.headers.get('Location'), origin);
+  assert.equal(aliasUrl.pathname, path);
+  assert.equal(aliasUrl.searchParams.get('source'), 'facebook');
+  assert.equal(aliasUrl.searchParams.get('stage'), 'new');
+  assert.equal(aliasUrl.searchParams.get('temperature'), 'hot');
+  const authorized = await handlePlanning(request(path, null, signedIn), env, async (url, options) => {
     if (url.pathname === '/auth/v1/user') return Response.json(user);
-    assert.equal(url.pathname, '/rest/v1/planning_facebook_leads');
-    assert.equal(url.searchParams.get('temperature'), 'eq.hot');
-    assert.equal(url.searchParams.get('status'), 'eq.new');
     assert.equal(options.headers.Authorization, 'Bearer ' + token('password'));
+    if (url.pathname === '/rest/v1/planning_lead_queue') {
+      assert.equal(url.searchParams.get('and'), '(stage.not.in.(closed,passed))');
+      assert.equal(url.searchParams.has('source'), false);
+      return Response.json([
+        { id: dotId, source: 'dot', stage: 'pending_confirmation', title: 'Dot property' },
+        { id, source: 'facebook', stage: 'new', title: 'Facebook property' }
+      ], { headers: { 'Content-Range': '0-1/2' } });
+    }
+    assert.equal(url.pathname, '/rest/v1/planning_facebook_leads');
+    assert.equal(url.searchParams.get('id'), 'in.(' + id + ')');
     return Response.json([{
       id, post_url: facebookSample.post_url, post_text: '<script>attack()</script>',
       comment_text: facebookSample.comment_text, status: 'new', temperature: 'hot',
       temperature_reason: 'A test reason', group_name: 'Waco sellers'
-    }], { headers: { 'Content-Range': '0-0/1' } });
+    }]);
   });
   assert.equal(authorized.status, 200);
   assert.match(authorized.headers.get('Cache-Control'), /private, no-store/);
   const html = await authorized.text();
+  assert.match(html, /Dot property[\s\S]*Facebook property/);
+  assert.match(html, /2 leads/);
   assert.match(html, /&lt;script&gt;attack\(\)&lt;\/script&gt;/);
   assert.doesNotMatch(html, /<script>attack\(\)/);
   assert.match(html, /Copy reply &amp; open post/);
@@ -240,7 +283,7 @@ test('Facebook lead status saves with the owner token and rejects cross-origin u
     return Response.json([{ id }]);
   });
   assert.equal(updated.status, 303);
-  assert.equal(updated.headers.get('Location'), '/planning/facebook/?status=all&saved=1#facebook-' + id);
+  assert.equal(updated.headers.get('Location'), '/planning/leads/facebook/' + id + '/?saved=1');
 });
 
 

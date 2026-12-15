@@ -114,7 +114,7 @@ function dateTime(value) {
   return value && Number.isFinite(date.getTime()) ? timestamp.format(date) : '—';
 }
 
-export function facebookLeadCard(lead, { e, day, permalink, drafts, queuePath, returnParams, aiEnabled }) {
+export function facebookLeadCard(lead, { e, day, permalink, drafts, queuePath, aiEnabled, displayTitle, defaultOpen = false }) {
   const id = e(lead.id);
   const insight = facebookInsight(lead);
   const contact = contactForLead(lead);
@@ -125,7 +125,7 @@ export function facebookLeadCard(lead, { e, day, permalink, drafts, queuePath, r
   const summary = lead.owner_summary || lead.ai_enrichment?.summary || lead.summary || insight.summary;
   const when = day(lead.posted_at || lead.received_at);
   const ceiling = offerCeiling(lead);
-  const title = lead.property_address || insight.headline;
+  const title = lead.property_address || displayTitle || insight.headline;
   const input = (key, label, type = 'text', extra = '') => `
     <label>${label}<input name="${key}" type="${type}" value="${e(lead[key])}" ${extra}></label>`;
   const field = (key, label, type = 'text') => input(key, label, type, 'maxlength="' + editText[key] + '"');
@@ -133,11 +133,11 @@ export function facebookLeadCard(lead, { e, day, permalink, drafts, queuePath, r
   const sourceLabel = lead.suppress_source_contact ? 'Source contact hidden' : 'Details found in the original post or supplied by Chris.';
   const next = lead.follow_up_on ? 'Follow up ' + day(lead.follow_up_on) : (lead.next_action || '');
   return `<article class="facebook-card" id="facebook-${id}" data-facebook-lead>
-    <details class="facebook-card-flip">
+    <details class="facebook-card-flip"${defaultOpen ? ' open' : ''}>
       <summary>
         <span class="facebook-grade grade-${grade}" aria-label="Grade ${grade}" title="${facebookGrades[grade]}">${grade}</span>
         <span class="facebook-card-main">
-          <span class="facebook-context">${e([lead.group_name, when].filter(Boolean).join(' · '))}</span>
+          <span class="facebook-context">${e(['Facebook', lead.group_name, when].filter(Boolean).join(' · '))}</span>
           <span class="facebook-card-title">${e(title)}</span>
           <span class="facebook-summary">${e(summary)}</span>
           ${next ? '<span class="facebook-next">' + e(next) + '</span>' : ''}
@@ -157,9 +157,9 @@ export function facebookLeadCard(lead, { e, day, permalink, drafts, queuePath, r
         ${lead.ai_enrichment ? `<section class="facebook-ai"><h2>AI lead enrichment</h2><dl>${Object.entries(facebookEnrichmentFields).map(([key, label]) =>
           `<div><dt>${label}</dt><dd>${e(lead.ai_enrichment[key])}</dd></div>`).join('')}</dl></section>` :
           aiEnabled ? `<section class="facebook-ai"><form method="post" action="${queuePath + id + '/'}">
-          <input type="hidden" name="return" value="${e(returnParams)}"><button type="submit" name="edit" value="enrich">Enrich lead with AI</button></form></section>` : ''}
+          <button type="submit" name="edit" value="enrich">Enrich lead with AI</button></form></section>` : ''}
         <form class="facebook-edit" method="post" action="${queuePath + id + '/'}">
-          <input type="hidden" name="edit" value="details"><input type="hidden" name="return" value="${e(returnParams)}">
+          <input type="hidden" name="edit" value="details">
           <div class="facebook-edit-grid">
             <label>Pipeline stage<select name="status">${facebookOptions(facebookStatuses, stage, e)}</select></label>
             <label>Grade<select name="owner_grade">${facebookOptions({ '': 'Auto · ' + insight.grade, ...facebookGrades }, lead.owner_grade || '', e)}</select></label>
@@ -227,7 +227,7 @@ export function facebookMonitorPage({ e, groups, scans, vm, vmLink, queuePath, s
       <p class="explain">Add groups you’ve joined from One Stop Social → Settings → Facebook Groups on the VM. Webhooks report matches, so a blank group history can also mean scan coverage is unknown.</p>
       <div class="table-wrap"><table><thead><tr><th scope="col">Group</th><th scope="col">Leads</th><th scope="col">Strong</th><th scope="col">Lower priority</th><th scope="col">Offer or later</th><th scope="col">Suggested action</th></tr></thead><tbody>
       ${groups === null ? '<tr><td colspan="6">Group reporting temporarily unavailable.</td></tr>' :
-        groups.map((group) => `<tr><th scope="row"><a href="${e(queuePath + '?' + new URLSearchParams({ group: group.name, status: 'all' }))}">${e(group.name)}</a><small>${group.verified_at ? group.scanned_posts_at_check + ' posts scanned at last check' : 'Seen in leads'}</small></th><td>${group.leads}</td><td>${group.strong}</td><td>${group.low_priority}</td><td>${group.advanced}</td><td>${recommendation(group)}</td></tr>`).join('') ||
+        groups.map((group) => `<tr><th scope="row"><a href="${e(queuePath + '?' + new URLSearchParams({ source: 'facebook', stage: 'all', group: group.name }))}">${e(group.name)}</a><small>${group.verified_at ? group.scanned_posts_at_check + ' posts scanned at last check' : 'Seen in leads'}</small></th><td>${group.leads}</td><td>${group.strong}</td><td>${group.low_priority}</td><td>${group.advanced}</td><td>${recommendation(group)}</td></tr>`).join('') ||
         '<tr><td colspan="6">Group activity will appear as leads arrive.</td></tr>'}
       </tbody></table></div>
     </section>
