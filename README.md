@@ -73,6 +73,14 @@ The public indexed copy was used to verify what the business publishes. Testimon
 
 ## Facebook leads from One Stop Social
 
+Apply [the Facebook workspace migration](supabase/planning-facebook-workspace.sql) before deploying the matching dashboard code. Planning keeps the source text, Chris’s edits, the automatic A–F grade, and optional AI findings in Supabase. The offer ceiling is calculated from the entered resale value, repairs, costs, and target profit. An override stays in place when the same Facebook post is delivered again.
+
+For the Royal TSX shortcut, set the Pages production variable `FACEBOOK_VM_HOST` to the VM’s private hostname or private IP. For VM health, generate a dedicated RSA 2048-bit key on the VM and keep its private half in `~/.config/homebuyersco/facebook-vm.key` with mode 600. Set `FACEBOOK_VM_PUBLIC_KEY` to the base64-encoded DER public key from `openssl pkey -in ~/.config/homebuyersco/facebook-vm.key -pubout -outform DER | openssl base64 -A`. Deploy with that configuration and schedule [the signed heartbeat script](scripts/facebook-vm-heartbeat.sh) every five minutes as the account that runs Chrome.
+
+The monitoring page updates lead counts and quality automatically. The enabled-group roster is a dated snapshot from One Stop Social settings. Webhook matches can reveal additional source groups, and scans that produce no delivery are not visible to Planning.
+
+To enable OpenAI enrichment, add a dedicated project key as the encrypted Pages production secret `FACEBOOK_ENRICHMENT_OPENAI_API_KEY` before deploying. Enrichment uses GPT-5 mini with no tools and omits directly identified contact fields from the API request. Each signed delivery can automatically enrich up to three newly inserted A/B leads. Chris can run enrichment for other leads from the contact card. Confirm the buy box and source for verified comps before incorporating either into deal recommendations.
+
 Sales Planning has a private Facebook leads queue at `/planning/facebook/`. Apply [the Facebook leads SQL](supabase/planning-facebook-leads.sql) in Supabase and add a nonempty shared secret (a long random value is recommended) as `ONE_STOP_SOCIAL_WEBHOOK_SECRET` in the Cloudflare Pages production environment.
 
 In One Stop Social, choose **Notifications → Add Webhook → Other / custom endpoint**. Use `https://homebuyersco.com/api/one-stop-social` and enter the same secret in the vendor’s **Webhook Secret** field. The receiver allows Chrome’s preflight from the One Stop Social extension only. It verifies an HMAC-SHA256 `X-Webhook-Signature` over the exact request body (hex, with or without `sha256=`), then maps the vendor’s `scan_completed` event and `leads[]` entries. The vendor’s Test button sends a `test` event that verifies delivery without adding leads. Verify a scan with new matches to check dashboard ingestion. Keep the shared secret out of the URL and use the private Planning queue for lead data.

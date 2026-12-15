@@ -1,3 +1,7 @@
+import { facebookGrades, facebookInsight, facebookSourceContact } from './planning-facebook-insights.js';
+import { facebookCsv, facebookFields, facebookLeadCard, facebookLeadEdits, facebookMonitorPage, facebookOptions, facebookStatuses, facebookTemperatures } from './planning-facebook-workspace.js';
+import { facebookEnrichment } from './planning-facebook-enrichment.js';
+
 const planningOrigin = 'https://homebuyersco.com';
 const planningRoot = '/planning/';
 const planningOwner = 'thehomebuyerscompany@gmail.com';
@@ -34,7 +38,7 @@ function planningHeaders(extra = {}) {
 }
 
 function planningPage(title, content, { status = 200, screen = 'entry', script = false, facebook = false } = {}) {
-  return new Response(`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>${planningEscape(title)} | Home Buyers CO Planning</title><link rel="icon" href="/favicon.ico"><link rel="stylesheet" href="/assets/planning.css?v=facebook-1">${script ? '<script src="/assets/planning-password.js?v=2" defer></script>' : ''}${facebook ? '<script src="/assets/planning-facebook.js" defer></script>' : ''}</head><body class="${screen}">${content}</body></html>`, {
+  return new Response(`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>${planningEscape(title)} | Home Buyers CO Planning</title><link rel="icon" href="/favicon.ico"><link rel="stylesheet" href="/assets/planning.css?v=facebook-2">${script ? '<script src="/assets/planning-password.js?v=2" defer></script>' : ''}${facebook ? '<link rel="stylesheet" href="/assets/planning-facebook.css"><script src="/assets/planning-facebook.js?v=2" defer></script>' : ''}</head><body class="${screen}">${content}</body></html>`, {
     status, headers: planningHeaders({ 'Content-Type': 'text/html; charset=utf-8' })
   });
 }
@@ -367,7 +371,8 @@ async function planningQuestions(url, jwt, env, send) {
 }
 
 function planningStat(label, value, hint, icon) {
-  return `<article class="stat"><span class="stat-icon" aria-hidden="true">${icon}</span><p>${label}</p><strong>${planningNumber(value)}</strong><small>${hint}</small></article>`;
+  const display = typeof value === 'string' ? planningEscape(value) : planningNumber(value);
+  return `<article class="stat"><span class="stat-icon" aria-hidden="true">${icon}</span><p>${label}</p><strong>${display}</strong><small>${hint}</small></article>`;
 }
 
 function planningMissing(title, message, link, linkLabel) {
@@ -468,9 +473,9 @@ async function planningSaveLead(id, form, jwt, env, send) {
 
 const facebookLeadPath = '/rest/v1/planning_facebook_leads';
 const facebookQueuePath = '/planning/facebook/';
+const facebookScanPath = '/rest/v1/planning_facebook_scan_events';
+const facebookVmPath = '/rest/v1/planning_facebook_vm';
 const oneStopSocialOrigin = 'chrome-extension://nkjdoilemjalabebiilamikinbnkaddg';
-const facebookStatuses = { new: 'New', contacted: 'Contacted', passed: 'Passed' };
-const facebookTemperatures = { hot: 'Hot', warm: 'Warm', cold: 'Cold' };
 
 function facebookPermalink(value) {
   if (typeof value !== 'string' || value.length > 2048) return null;
@@ -573,6 +578,7 @@ async function facebookWebhookRow(input) {
   const comment = facebookText(input?.comment_text, 4000);
   if (!postUrl || (!postText && !comment)) return null;
   const [temperature, reason] = facebookSignals(postText + '\n' + comment);
+  const suggested_grade = facebookInsight({ post_text: postText, comment_text: comment }).grade;
   const observed = facebookText(input.posted_at, 64);
   const posted = /^\d{4}-\d\d-\d\dT/.test(observed) ? new Date(observed) : null;
   const sourceRef = Array.from(await facebookDigest(postUrl), (byte) => byte.toString(16).padStart(2, '0')).join('');
@@ -580,12 +586,90 @@ async function facebookWebhookRow(input) {
     source_ref: sourceRef, post_url: postUrl, post_text: postText, comment_text: comment,
     author_name: facebookText(input.author_name, 120), group_name: facebookText(input.group_name, 160),
     market: facebookText(input.market, 120), summary: facebookText(input.summary, 500),
-    temperature, temperature_reason: reason,
+    temperature, temperature_reason: reason, suggested_grade,
+    ...facebookSourceContact({ ...input, post_text: postText, comment_text: comment }),
     posted_at: posted && Number.isFinite(posted.getTime()) ? posted.toISOString() : null
   };
 }
 
-export async function handleFacebookLeadWebhook(request, env, send = fetch) {
+async function facebookRecordScan(input, rows, count, raw, env, send) {
+  const now = new Date();
+  const timestamp = new Date(input.timestamp);
+  const validTimestamp = typeof input.timestamp === 'string' && Number.isFinite(timestamp.getTime()) &&
+    Math.abs(timestamp - now) < 7 * 86400e3;
+  const identity = facebookText(input.scan_id, 160) || new TextDecoder().decode(raw);
+  const scanId = Array.from(await facebookDigest(identity), (byte) => byte.toString(16).padStart(2, '0')).join('');
+  const groups = new Set(rows.map((row) => row.group_name).filter(Boolean));
+  return facebookInsert(facebookScanPath, 'scan_id', {
+    scan_id: scanId, reported_at: validTimestamp ? timestamp.toISOString() : now.toISOString(),
+    matches: count, valid_leads: rows.length, reporting_groups: groups.size
+  }, env, send);
+}
+
+function facebookInsert(path, key, body, env, send, select) {
+  const url = new URL(path, planningProject);
+  url.searchParams.set('on_conflict', key);
+  if (select) url.searchParams.set('select', select);
+  return send(url, {
+    method: 'POST',
+    headers: {
+      apikey: env.SUPABASE_SECRET_KEY, 'Content-Type': 'application/json',
+      Prefer: 'resolution=ignore-duplicates,return=' + (select ? 'representation' : 'minimal')
+    },
+    body: JSON.stringify(body), signal: AbortSignal.timeout(5150)
+  });
+}
+
+async function facebookSaveEnrichment(id, lead, env, send) {
+  if (!env.FACEBOOK_ENRICHMENT_OPENAI_API_KEY || !env.SUPABASE_SECRET_KEY) return 'failed';
+  const attempt = new Date().toISOString();
+  const cooldown = new Date(Date.now() - 10 * 60e3).toISOString();
+  try {
+    const claim = await planningData(env, send, facebookLeadPath, {
+      method: 'PATCH',
+      params: { id: 'eq.' + id, select: 'id', ai_enriched_at: 'is.null', or: '(ai_attempted_at.is.null,ai_attempted_at.lt.' + cooldown + ')' },
+      body: { ai_attempted_at: attempt }
+    });
+    if (!claim.ok) return 'failed';
+    if (!(await claim.json()).length) return 'pending';
+    const result = await facebookEnrichment(lead, env, send);
+    if (!result) return 'failed';
+    const saved = await planningData(env, send, facebookLeadPath, {
+      method: 'PATCH', params: { id: 'eq.' + id, ai_attempted_at: 'eq.' + attempt, select: 'id' },
+      body: { ai_enrichment: result, ai_enriched_at: new Date().toISOString() }
+    });
+    return saved.ok && (await saved.json()).length ? 'saved' : 'failed';
+  } catch {
+    return 'failed';
+  }
+}
+
+export async function handleFacebookVmHeartbeat(request, env, send = fetch) {
+  const reply = (status) => new Response(null, { status, headers: { 'Cache-Control': 'no-store' } });
+  if (new URL(request.url).origin !== planningOrigin) return reply(404);
+  if (request.method !== 'POST') return reply(405);
+  if (!env.FACEBOOK_VM_PUBLIC_KEY || !env.SUPABASE_SECRET_KEY) return reply(503);
+  const time = request.headers.get('X-Heartbeat-Time') || '';
+  const browser = request.headers.get('X-Heartbeat-Chrome') || '';
+  const signature = request.headers.get('X-Heartbeat-Signature') || '';
+  if (!/^\d{10}$/.test(time) || !/^[01]$/.test(browser) || !/^[A-Za-z0-9+/]{342}==$/.test(signature) ||
+      Math.abs(Date.now() - Number(time) * 1000) > 180000) return reply(401);
+  try {
+    const bytes = (value) => Uint8Array.from(atob(value), (character) => character.charCodeAt(0));
+    const key = await crypto.subtle.importKey('spki', bytes(env.FACEBOOK_VM_PUBLIC_KEY),
+      { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, false, ['verify']);
+    const data = new TextEncoder().encode('homebuyersco-vm-v1\n' + time + '\n' + browser);
+    if (!await crypto.subtle.verify('RSASSA-PKCS1-v1_5', key, bytes(signature), data)) return reply(401);
+    const saved = await facebookInsert(facebookVmPath, 'observed_at', {
+      observed_at: new Date(Number(time) * 1000).toISOString(), chrome_running: browser === '1'
+    }, env, send);
+    return reply(saved.ok ? 204 : 503);
+  } catch {
+    return reply(503);
+  }
+}
+
+export async function handleFacebookLeadWebhook(request, env, send = fetch, ctx) {
   const fromExtension = request.headers.get('Origin') === oneStopSocialOrigin;
   const corsHeaders = fromExtension ? { 'Access-Control-Allow-Origin': oneStopSocialOrigin } : {};
   const reply = (status, body, extra) => Response.json(body, {
@@ -646,106 +730,188 @@ export async function handleFacebookLeadWebhook(request, env, send = fetch) {
   if (native && input.leads.length > 250) return reply(413, { error: 'Too many leads in one delivery.' });
   const candidates = native ? input.leads.map((lead) => ({
     post_url: lead?.url, post_text: lead?.text, author_name: lead?.author,
-    group_name: lead?.group_name, posted_at: lead?.created_at
+    group_name: lead?.group_name, posted_at: lead?.created_at,
+    author_profile_url: lead?.author_profile_url || lead?.author_url,
+    email: lead?.email, phone: lead?.phone
   })) : [input];
   const rows = (await Promise.all(candidates.map(facebookWebhookRow))).filter(Boolean);
   const unique = [...new Map(rows.map((row) => [row.source_ref, row])).values()];
-  if (!unique.length) {
-    if (native && !candidates.length) return reply(200, { accepted: true, received: 0 });
+  if (!unique.length && candidates.length) {
     return reply(400, { error: 'A Facebook post URL and post or comment text are required.' });
   }
 
   try {
-    const url = new URL(facebookLeadPath, planningProject);
-    url.search = new URLSearchParams({ on_conflict: 'source_ref' });
-    const saved = await send(url, {
-      method: 'POST',
-      headers: { apikey: env.SUPABASE_SECRET_KEY, 'Content-Type': 'application/json', Prefer: 'resolution=ignore-duplicates,return=minimal' },
-      body: JSON.stringify(native ? unique : unique[0]), signal: AbortSignal.timeout(5150)
-    });
-    if (saved.ok) return reply(200, native ? { accepted: true, received: unique.length, skipped: candidates.length - rows.length } : { accepted: true });
+    if (unique.length) {
+      const enrich = Boolean(env.FACEBOOK_ENRICHMENT_OPENAI_API_KEY && ctx?.waitUntil && unique.some((row) => ['A', 'B'].includes(row.suggested_grade)));
+      const saved = await facebookInsert(facebookLeadPath, 'source_ref', native ? unique : unique[0], env, send, enrich ? 'id,source_ref' : null);
+      if (!saved.ok) return reply(503, { error: 'Lead could not be saved. Retry later.' });
+      if (enrich) {
+        const inserted = await saved.json();
+        const byRef = new Map(unique.map((row) => [row.source_ref, row]));
+        const candidates = inserted.filter(({ id, source_ref }) =>
+          planningUuid.test(id) && ['A', 'B'].includes(byRef.get(source_ref)?.suggested_grade)).slice(0, 3);
+        ctx.waitUntil(Promise.all(candidates.map(({ id, source_ref }) => facebookSaveEnrichment(id, byRef.get(source_ref), env, send))));
+      }
+    }
+    if (native && (unique.length || input.scan_id || input.timestamp) &&
+        !(await facebookRecordScan(input, unique, candidates.length, raw, env, send)).ok) {
+      return reply(503, { error: 'Scan could not be logged. Retry later.' });
+    }
+    if (native && !candidates.length) return reply(200, { accepted: true, received: 0 });
+    return reply(200, native ? { accepted: true, received: unique.length, skipped: candidates.length - rows.length } : { accepted: true });
   } catch {
     // Leave transient failures retryable.
   }
   return reply(503, { error: 'Lead could not be saved. Retry later.' });
 }
 
-function facebookLeadCard(lead) {
-  const e = planningEscape;
-  const temperature = Object.hasOwn(facebookTemperatures, lead.temperature) ? lead.temperature : 'cold';
-  const status = Object.hasOwn(facebookStatuses, lead.status) ? lead.status : 'new';
-  const text = [lead.post_text, lead.comment_text].filter(Boolean).join('\n');
-  const excerpt = (lead.comment_text || lead.post_text || '').replace(/\s+/g, ' ');
-  const summary = lead.summary || (excerpt.length > 240 ? excerpt.slice(0, 237) + '…' : excerpt);
-  const url = facebookPermalink(lead.post_url);
-  const id = e(lead.id);
-  const details = [lead.author_name, lead.group_name].filter(Boolean).map(e).join(' · ');
-  const day = planningDay(lead.posted_at || lead.received_at);
-  const drafts = facebookDrafts(text, temperature);
-  const replyActions = url ? `<div class="facebook-actions"><button class="action" type="button" data-facebook-copy hidden>Copy reply &amp; open post</button><a href="${e(url)}" target="_blank" rel="noopener noreferrer" data-facebook-link>Open Facebook post ↗</a></div>` : '';
-  return `<article class="panel facebook-card" id="facebook-${id}" data-facebook-lead>
-    <header class="facebook-card-head"><div><p class="facebook-context">${e(lead.market || 'Market unconfirmed')}${day ? ' · ' + e(day) : ''}</p><h2>${e(lead.group_name || 'Facebook post')}</h2></div>
-      <div class="facebook-tags"><span class="tag facebook-${temperature}">${facebookTemperatures[temperature]}</span><span class="tag">${facebookStatuses[status]}</span></div></header>
-    <div class="facebook-card-grid"><div class="facebook-post">
-      <h3>${lead.summary ? 'Lead summary' : 'What they posted'}</h3>
-      <p class="facebook-summary">${e(summary)}</p><p class="facebook-reason">${e(lead.temperature_reason)}</p>
-      <details><summary>Read original ${lead.comment_text ? 'post and comment' : 'post'}</summary>
-        ${details ? '<p class="facebook-context">' + details + '</p>' : ''}
-        ${lead.post_text ? '<p class="source-notes">' + e(lead.post_text) + '</p>' : ''}
-        ${lead.comment_text ? '<h3>Matched comment</h3><p class="source-notes">' + e(lead.comment_text) + '</p>' : ''}
-      </details>
-    </div><div class="facebook-reply">
-      <label for="reply-${id}">Suggested reply</label>
-      <div class="facebook-options" aria-label="Reply options" hidden>${drafts.map(([label, draft], index) => `<button type="button" data-facebook-draft="${e(draft)}" aria-pressed="${index === 0}">${label}</button>`).join('')}</div>
-      <textarea id="reply-${id}" rows="3" data-facebook-text>${e(drafts[0][1])}</textarea>
-      ${replyActions}<p class="facebook-feedback" aria-live="polite"></p>
-    </div></div>
-    <form class="facebook-status" method="post" action="${facebookQueuePath + id + '/'}">
-      ${status !== 'contacted' ? '<button name="status" value="contacted" type="submit">Mark contacted</button>' : ''}
-      ${status !== 'passed' ? '<button name="status" value="passed" type="submit">Pass</button>' : ''}
-      ${status !== 'new' ? '<button name="status" value="new" type="submit">Move to new</button>' : ''}
-    </form></article>`;
+function facebookFilters(url) {
+  const requested = url.searchParams.get('status') || 'new';
+  const status = Object.hasOwn(facebookStatuses, requested) ? requested : 'all';
+  const temperature = url.searchParams.get('temperature') || '';
+  const grade = url.searchParams.get('grade') || '';
+  const group = facebookText(url.searchParams.get('group'), 160);
+  return {
+    status, group,
+    temperature: Object.hasOwn(facebookTemperatures, temperature) ? temperature : '',
+    grade: Object.hasOwn(facebookGrades, grade) ? grade : ''
+  };
+}
+
+function facebookNav(active) {
+  return `<nav class="facebook-nav" aria-label="Facebook workspace">
+    <a href="${facebookQueuePath}"${active === 'queue' ? ' aria-current="page"' : ''}>Lead queue</a>
+    <a href="${facebookQueuePath}monitor/"${active === 'monitor' ? ' aria-current="page"' : ''}>Groups &amp; scan health</a>
+    <a class="facebook-export" href="${facebookQueuePath}export.csv" download>Export all leads ↓</a>
+  </nav>`;
 }
 
 async function planningFacebook(url, jwt, env, send) {
-  const status = url.searchParams.get('status') || 'new';
-  const temperature = url.searchParams.get('temperature') || '';
+  const filters = facebookFilters(url);
+  const { status, temperature, grade, group } = filters;
   const page = Math.min(10000, Math.max(1, Math.floor(Number(url.searchParams.get('page'))) || 1));
   const limit = 20;
-  const validStatus = Object.hasOwn(facebookStatuses, status);
-  const validTemperature = Object.hasOwn(facebookTemperatures, temperature);
+  const groupFilter = group ? 'eq."' + group.replaceAll('\\', '\\\\').replaceAll('"', '\\"') + '"' : '';
   const params = {
-    select: 'id,post_url,post_text,comment_text,author_name,group_name,market,summary,temperature,temperature_reason,status,posted_at,received_at',
-    order: 'priority.desc,received_at.desc,id.desc', limit, offset: (page - 1) * limit,
-    ...(validStatus ? { status: 'eq.' + status } : {}),
-    ...(validTemperature ? { temperature: 'eq.' + temperature } : {})
+    select: facebookFields, order: 'grade.asc,priority.desc,received_at.desc,id.desc', limit, offset: (page - 1) * limit,
+    ...(status !== 'all' ? { status: 'eq.' + status } : {}),
+    ...(temperature ? { temperature: 'eq.' + temperature } : {}),
+    ...(grade ? { grade: 'eq.' + grade } : {}),
+    ...(group ? { group_name: groupFilter } : {})
   };
   const response = await planningData(env, send, facebookLeadPath, { jwt, params, count: true });
-  if (!response.ok) return planningShell('facebook', 'Facebook leads', 'Review seller opportunities from One Stop Social.', '<div class="panel empty"><strong>Facebook leads are temporarily unavailable.</strong><p>Refresh in a moment to try again.</p></div>');
-  const rows = await response.json();
+  const subtitle = 'Review, qualify and work seller leads from One Stop Social.';
+  const cards = response.ok ? await response.json() : null;
+  const nav = facebookNav('queue');
+  if (!cards) return planningShell('facebook', 'Facebook leads', subtitle, nav + '<div class="panel empty"><strong>Facebook leads are temporarily unavailable.</strong><p>Refresh in a moment to try again.</p></div>');
   const total = planningCount(response);
-  const link = (destination) => planningEscape(facebookQueuePath + '?' + new URLSearchParams({ status: validStatus ? status : 'all', temperature: validTemperature ? temperature : '', page: destination }));
-  const options = (values, selected) => Object.entries(values).map(([value, label]) => `<option value="${value}"${value === selected ? ' selected' : ''}>${label}</option>`).join('');
-  return planningShell('facebook', 'Facebook leads', 'Review seller opportunities from One Stop Social.', `
+  const e = planningEscape;
+  const returnParams = new URLSearchParams({ ...filters, page }).toString();
+  const link = (destination) => e(facebookQueuePath + '?' + new URLSearchParams({ ...filters, page: destination }));
+  const options = (values, selected) => facebookOptions(values, selected, e);
+  const gradeOptions = Object.fromEntries(Object.entries(facebookGrades).map(([value, label]) => [value, value + ' · ' + label]));
+  return planningShell('facebook', 'Facebook leads', subtitle, `${nav}
     <section class="panel facebook-toolbar" aria-label="Facebook lead filters"><form class="filters" action="${facebookQueuePath}">
-      <label for="facebook-status">Status</label><select name="status" id="facebook-status">${options({ ...facebookStatuses, all: 'All statuses' }, validStatus ? status : 'all')}</select>
-      <label for="facebook-temperature">Temperature</label><select name="temperature" id="facebook-temperature">${options({ '': 'All temperatures', ...facebookTemperatures }, validTemperature ? temperature : '')}</select>
-      <button class="action" type="submit">Apply filters</button></form><span>${total == null ? 'Highest priority first' : total + ' matching ' + (total === 1 ? 'lead' : 'leads')}</span></section>
-    ${url.searchParams.has('saved') ? '<p class="notice" role="status">Lead status saved.</p>' : ''}
-    <div class="facebook-queue">${rows.map(facebookLeadCard).join('') || '<div class="panel empty"><strong>No Facebook leads in this view.</strong><p>New matches appear here when One Stop Social sends them.</p></div>'}</div>
+      <label>Status<select name="status">${options({ ...facebookStatuses, all: 'All stages' }, status)}</select></label>
+      <label>Grade<select name="grade">${options({ '': 'Any grade', ...gradeOptions }, grade)}</select></label>
+      <label>Temperature<select name="temperature">${options({ '': 'Any temperature', ...facebookTemperatures }, temperature)}</select></label>
+      ${group ? '<input type="hidden" name="group" value="' + e(group) + '">' : ''}
+      <button class="action" type="submit">Filter</button>
+    </form><span>${total == null ? 'Highest priority first' : planningNumber(total) + (total === 1 ? ' lead' : ' leads')}
+      ${group ? ' · ' + e(group) + ' <a href="' + facebookQueuePath + '?status=all">Clear group filter</a>' : ''}
+    </span></section>
+    ${url.searchParams.has('saved') ? '<p class="notice" role="status">Lead saved.</p>' : ''}
+    ${url.searchParams.get('ai') === 'pending' ? '<p class="notice" role="status">Enrichment is already saved or waiting to retry.</p>' : ''}
+    ${url.searchParams.get('ai') === 'failed' ? '<p class="notice" role="status">Enrichment is temporarily unavailable. Your lead was preserved.</p>' : ''}
+    ${url.searchParams.get('ai') === 'saved' ? '<p class="notice" role="status">AI summary saved.</p>' : ''}
+    <div class="facebook-queue">${cards.map((lead) => facebookLeadCard(lead, {
+      e, day: planningDay, permalink: facebookPermalink, returnParams, queuePath: facebookQueuePath,
+      aiEnabled: Boolean(env.FACEBOOK_ENRICHMENT_OPENAI_API_KEY),
+      drafts: facebookDrafts([lead.post_text, lead.comment_text].filter(Boolean).join('\n'), lead.temperature)
+    })).join('') || '<div class="panel empty"><strong>No Facebook leads in this view.</strong><p>New matches appear here when One Stop Social sends them.</p></div>'}</div>
     <nav class="pagination" aria-label="Facebook lead pages"><div>${page > 1 ? `<a href="${link(page - 1)}">← Previous</a>` : ''}${page * limit < total ? `<a href="${link(page + 1)}">Next →</a>` : ''}</div></nav>`);
 }
 
+function facebookBack(id, form, flag, value) {
+  const filters = form.has('return')
+    ? facebookFilters(new URL('https://homebuyersco.com/?' + form.get('return')))
+    : { status: 'all' };
+  const query = new URLSearchParams({ ...filters, [flag]: value });
+  if (form.has('return')) {
+    const page = new URLSearchParams(form.get('return')).get('page');
+    if (/^[1-9]\d{0,4}$/.test(page ?? '')) query.set('page', page);
+  }
+  return planningRedirect(facebookQueuePath + '?' + query + '#facebook-' + id);
+}
+
 async function planningSaveFacebookLead(id, form, jwt, env, send) {
-  const status = form.get('status');
-  if (!Object.hasOwn(facebookStatuses, status)) return new Response(null, { status: 400, headers: planningHeaders() });
+  if (form.get('edit') === 'enrich') {
+    const response = await planningData(env, send, facebookLeadPath, {
+      jwt, params: { id: 'eq.' + id, select: 'id,post_text,comment_text,author_name' }
+    });
+    if (!response.ok) throw new Error('Facebook lead could not be loaded.');
+    const [lead] = await response.json();
+    if (!lead) return new Response(null, { status: 404, headers: planningHeaders() });
+    return facebookBack(id, form, 'ai', await facebookSaveEnrichment(id, lead, env, send));
+  }
+  const edits = facebookLeadEdits(form);
+  if (!edits) return planningPage('Check the lead details', `<main class="standalone"><h1>Check the lead details</h1><p>Review the email, US phone number, Facebook profile, date and deal numbers.</p><a href="${facebookQueuePath}#facebook-${id}">Back to the lead</a></main>`, { status: 400 });
   const response = await planningData(env, send, facebookLeadPath, {
-    jwt, method: 'PATCH', params: { id: 'eq.' + id, select: 'id' },
-    body: { status, status_updated_at: new Date().toISOString() }
+    jwt, method: 'PATCH', params: { id: 'eq.' + id, select: 'id' }, body: edits
   });
-  if (!response.ok) throw new Error('Facebook lead status could not be saved.');
+  if (!response.ok) throw new Error('Facebook lead changes could not be saved.');
   if (!(await response.json()).length) return new Response(null, { status: 404, headers: planningHeaders() });
-  return planningRedirect(facebookQueuePath + '?' + new URLSearchParams({ status: 'all', saved: '1' }) + '#facebook-' + id);
+  if (form.has('return') && !['all', edits.status].includes(facebookFilters(new URL('https://homebuyersco.com/?' + form.get('return'))).status)) {
+    const query = new URLSearchParams(form.get('return'));
+    query.set('status', 'all');
+    form.set('return', query.toString());
+  }
+  return facebookBack(id, form, 'saved', '1');
+}
+
+async function planningFacebookExport(jwt, env, send) {
+  const rows = [];
+  const limit = 250;
+  for (;;) {
+    const previous = rows.at(-1)?.id;
+    const result = await planningData(env, send, facebookLeadPath, {
+      jwt, params: { select: facebookFields, order: 'id.asc', limit, ...(previous ? { id: 'gt.' + previous } : {}) }
+    });
+    if (!result.ok) throw new Error('Facebook export could not be read.');
+    const batch = await result.json();
+    rows.push(...batch);
+    if (batch.length < limit) break;
+  }
+  return new Response(facebookCsv(rows), {
+    headers: planningHeaders({
+      'Content-Type': 'text/csv; charset=utf-8',
+      'Content-Disposition': 'attachment; filename="home-buyers-facebook-leads-' + planningToday() + '.csv"'
+    })
+  });
+}
+
+async function planningFacebookMonitor(jwt, env, send) {
+  const read = async (path, params) => {
+    try {
+      const response = await planningData(env, send, path, { jwt, params });
+      return response.ok ? await response.json() : null;
+    } catch {
+      return null;
+    }
+  };
+  const [groups, scans, vm] = await Promise.all([
+    read('/rest/v1/planning_facebook_group_performance', { select: '*', order: 'strong.desc,leads.desc,name.asc' }),
+    read(facebookScanPath, { select: 'reported_at,matches,valid_leads,reporting_groups', order: 'reported_at.desc', limit: 15 }),
+    read(facebookVmPath, { select: 'received_at,chrome_running', order: 'observed_at.desc', limit: 1 })
+  ]);
+  const host = env.FACEBOOK_VM_HOST;
+  const vmLink = host && /^[a-z\d](?:[a-z\d.-]{0,251}[a-z\d])?$/i.test(host)
+    ? 'rtsx://rdp%3a%2f%2f' + host + '?using=uri&action=connect' : '';
+  return planningShell('facebook', 'Groups & scan health', 'See where leads come from and when One Stop Social last delivered a scan.',
+    facebookNav('monitor') + facebookMonitorPage({
+      e: planningEscape, groups, scans, vm, vmLink, queuePath: facebookQueuePath,
+      stat: (label, value, hint, icon) => planningStat(label, value, hint, icon)
+    }));
 }
 
 export async function handlePlanning(request, env, send = fetch) {
@@ -787,6 +953,8 @@ export async function handlePlanning(request, env, send = fetch) {
     if (path === '/planning/questions/') return await planningQuestions(url, identity, env, send);
     if (path === '/planning/leads/') return await planningLeads(url, identity, env, send);
     if (path === facebookQueuePath) return await planningFacebook(url, identity, env, send);
+    if (path === facebookQueuePath + 'monitor/') return await planningFacebookMonitor(identity, env, send);
+    if (path === facebookQueuePath + 'export.csv/') return await planningFacebookExport(identity, env, send);
     const id = path.split('/')[3];
     if (path === '/planning/leads/' + id + '/' && planningUuid.test(id)) return await planningLead(id, url, identity, env, send);
     return new Response(null, { status: 404, headers: planningHeaders() });

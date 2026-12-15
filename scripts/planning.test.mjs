@@ -1,7 +1,10 @@
 import { createHmac } from 'node:crypto';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { handleFacebookLeadWebhook, handlePlanning, handleWebsiteQuestion } from '../functions/api/planning.js';
+import { handleFacebookLeadWebhook, handleFacebookVmHeartbeat, handlePlanning, handleWebsiteQuestion } from '../functions/api/planning.js';
+import { facebookEnrichment } from '../functions/api/planning-facebook-enrichment.js';
+import { facebookInsight } from '../functions/api/planning-facebook-insights.js';
+import { facebookLeadEdits } from '../functions/api/planning-facebook-workspace.js';
 
 const origin = 'https://homebuyersco.com';
 const owner = 'thehomebuyerscompany@gmail.com';
@@ -265,6 +268,14 @@ test('One Stop Social signed batches map vendor fields and reject tampering befo
   let calls = 0;
   const response = await handleFacebookLeadWebhook(signed(raw, 'sha256=' + sign(raw)), facebookEnv, async (url, options) => {
     calls++;
+    if (url.pathname === '/rest/v1/planning_facebook_scan_events') {
+      const scan = JSON.parse(options.body);
+      assert.match(scan.scan_id, /^[a-f0-9]{64}$/);
+      assert.equal(scan.matches, 3);
+      assert.equal(scan.valid_leads, 1);
+      assert.equal(scan.reporting_groups, 1);
+      return new Response(null, { status: 201 });
+    }
     assert.equal(url.pathname, '/rest/v1/planning_facebook_leads');
     const [row, ...rest] = JSON.parse(options.body);
     assert.equal(rest.length, 0);
@@ -277,7 +288,7 @@ test('One Stop Social signed batches map vendor fields and reject tampering befo
     assert.equal(options.headers.Prefer, 'resolution=ignore-duplicates,return=minimal');
     return new Response(null, { status: 201 });
   });
-  assert.equal(calls, 1);
+  assert.equal(calls, 2);
   assert.equal(response.status, 200);
   assert.deepEqual(await response.json(), { accepted: true, received: 1, skipped: 1 });
 });
@@ -314,11 +325,81 @@ test('One Stop Social can preflight and deliver signed JSON from its Chrome exte
   const unsupported = await handleFacebookLeadWebhook(deliver(JSON.stringify({ event: 'unknown', leads })), facebookEnv, noWrite);
   assert.equal(unsupported.status, 400);
   const scan = JSON.stringify({ event: 'scan_completed', leads });
-  const accepted = await handleFacebookLeadWebhook(deliver(scan), facebookEnv, async (_url, options) => {
+  const accepted = await handleFacebookLeadWebhook(deliver(scan), facebookEnv, async (url, options) => {
+    if (url.pathname === '/rest/v1/planning_facebook_scan_events') return new Response(null, { status: 201 });
     assert.equal(JSON.parse(options.body)[0].post_text, 'Synthetic test lead');
     return new Response(null, { status: 201 });
   });
   assert.equal(accepted.status, 200);
   assert.equal(accepted.headers.get('Access-Control-Allow-Origin'), extension);
   assert.equal((await accepted.json()).received, 1);
+});
+
+test('Facebook workspace exports all stages for the owner and neutralizes spreadsheet formulas', async () => {
+  const path = '/planning/facebook/export.csv';
+  const unauthenticated = await handlePlanning(request(path), env, () => assert.fail('Export was fetched without sign-in'));
+  assert.equal(unauthenticated.status, 303);
+  const response = await handlePlanning(request(path, null, { Cookie: cookie('password') }), env, async (url) => {
+    if (url.pathname === '/auth/v1/user') return Response.json(user);
+    assert.equal(url.searchParams.has('status'), false);
+    return Response.json([{ id, contact_name: '=1+2', status: 'under_contract', post_text: 'Original, with comma',
+      resale_value: 130000, repair_budget: 20000, deal_costs: 10000, target_profit: 26000 }]);
+  });
+  assert.equal(response.status, 200);
+  assert.match(response.headers.get('Content-Disposition'), /attachment; filename=/);
+  const csv = await response.text();
+  assert.match(csv, /"'=1\+2"/);
+  assert.match(csv, /"Under contract"/);
+  assert.match(csv, /"74000"/);
+  assert.match(csv, /"Original, with comma"/);
+});
+
+test('Lead edits validate contacts and preserve explicit zero deal costs', () => {
+  const allowed = new URLSearchParams({
+    edit: 'details', status: 'evaluating', owner_grade: 'B', deal_costs: '0', follow_up_on: '2026-12-22',
+    contact_profile_url: 'https://m.facebook.com/profile.php?id=123&ref=example'
+  });
+  assert.equal(facebookLeadEdits(allowed).deal_costs, 0);
+  assert.equal(facebookLeadEdits(allowed).contact_profile_url, 'https://www.facebook.com/profile.php?id=123');
+  allowed.set('follow_up_on', '2026-02-30');
+  assert.equal(facebookLeadEdits(allowed), null);
+  assert.equal(facebookInsight({ post_text: 'I own a house and want to sell as-is this week' }).grade, 'A');
+  assert.equal(facebookInsight({ post_text: 'Assignment fee for off-market house under contract, $150k asking' }).grade, 'D');
+});
+
+test('VM heartbeat validates a short-lived signature before writing state', async () => {
+  const { privateKey, publicKey } = await crypto.subtle.generateKey(
+    { name: 'RSASSA-PKCS1-v1_5', modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: 'SHA-256' },
+    true, ['sign', 'verify']
+  );
+  const key = Buffer.from(await crypto.subtle.exportKey('spki', publicKey)).toString('base64');
+  const time = String(Math.floor(Date.now() / 1000));
+  const bytes = new TextEncoder().encode('homebuyersco-vm-v1\n' + time + '\n1');
+  const signature = Buffer.from(await crypto.subtle.sign('RSASSA-PKCS1-v1_5', privateKey, bytes)).toString('base64');
+  const ping = (chrome) => new Request(origin + '/api/facebook-vm-health', {
+    method: 'POST', headers: { 'X-Heartbeat-Time': time, 'X-Heartbeat-Chrome': chrome, 'X-Heartbeat-Signature': signature }
+  });
+  const config = { ...env, FACEBOOK_VM_PUBLIC_KEY: key };
+  assert.equal((await handleFacebookVmHeartbeat(ping('0'), config, () => assert.fail('Tampered ping wrote data'))).status, 401);
+  const accepted = await handleFacebookVmHeartbeat(ping('1'), config, async (url, options) => {
+    assert.equal(url.pathname, '/rest/v1/planning_facebook_vm');
+    assert.equal(JSON.parse(options.body).chrome_running, true);
+    return new Response(null, { status: 201 });
+  });
+  assert.equal(accepted.status, 204);
+});
+
+test('OpenAI enrichment extracts all workflow categories with a separate credential and omits direct contact details', async () => {
+  const lead = { author_name: 'Test Seller', post_text: 'Test Seller is asking $150k, needs repairs. Call 254-555-0100, seller@example.test.' };
+  const expected = { summary: 'Fixer listing', property: 'House', seller: 'Ownership unknown',
+    terms: '$150k asking', repairs: 'Repairs mentioned', risks: 'Verify comparable sales', next_step: 'Confirm assignment rights' };
+  assert.equal(await facebookEnrichment(lead, {}, () => assert.fail('OpenAI called with no key')), null);
+  const enriched = await facebookEnrichment(lead, { FACEBOOK_ENRICHMENT_OPENAI_API_KEY: 'test-key' }, async (url, options) => {
+    assert.equal(url, 'https://api.openai.com/v1/responses');
+    const body = JSON.parse(options.body);
+    assert.equal(body.store, false);
+    assert.doesNotMatch(body.input, /254-555-0100|seller@example.test|Test Seller/);
+    return Response.json({ status: 'completed', output: [{ content: [{ type: 'output_text', text: JSON.stringify(expected) }] }] });
+  });
+  assert.deepEqual(enriched, expected);
 });

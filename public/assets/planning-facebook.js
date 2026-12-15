@@ -1,4 +1,14 @@
 for (const card of document.querySelectorAll('[data-facebook-lead]')) {
+  const flip = card.querySelector('.facebook-card-flip');
+  const summary = flip.querySelector('summary');
+  const close = card.querySelector('[data-facebook-close]');
+  close.hidden = false;
+  close.addEventListener('click', () => {
+    flip.open = false;
+    summary.focus();
+  });
+  if (window.location.hash === '#' + card.id) flip.open = true;
+
   const options = card.querySelector('.facebook-options');
   const text = card.querySelector('[data-facebook-text]');
   const copy = card.querySelector('[data-facebook-copy]');

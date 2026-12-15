@@ -1,0 +1,156 @@
+.facebook-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .35rem .5rem;
+  align-items: center;
+  padding: .4rem;
+  margin: 0 0 1rem;
+  background: #e4edf5;
+  border: 1px solid #d4e1eb;
+  border-radius: .9rem;
+}
+.facebook-nav a {
+  padding: .57rem .75rem;
+  color: #334d66;
+  border-radius: .57rem;
+  text-decoration: none;
+  font-size: .85rem;
+  font-weight: 800;
+}
+.facebook-nav a:hover { background: #f0f6fc; }
+.facebook-nav [aria-current="page"] { background: white; color: #162f4d; box-shadow: 0 2px 8px #19375014; }
+.facebook-nav .facebook-export { margin-inline-start: auto; }
+.facebook-toolbar { align-items: end; padding: .75rem .85rem; border-radius: .9rem; }
+.facebook-toolbar form { align-items: end; gap: .45rem .7rem; }
+.facebook-toolbar label { display: grid; gap: .2rem; color: #405b74; font-size: .7rem; }
+.facebook-toolbar select { padding: .47rem .58rem; border-color: #ccd9e3; font-size: .82rem; font-weight: 700; }
+.facebook-toolbar .action { min-height: 2.24rem; padding-block: .3rem; }
+.facebook-queue { gap: .5rem; margin-top: .7rem; }
+.facebook-card {
+  min-width: 0;
+  scroll-margin-top: 1rem;
+  border: 1px solid #d7e3ec;
+  border-radius: .9rem;
+  background: #fff;
+  box-shadow: 0 3px 12px #17375308;
+}
+.facebook-card:target { border-color: #5490b8; box-shadow: 0 0 0 2px #e2f1ff; }
+.facebook-card-flip > summary {
+  display: grid;
+  grid-template-columns: 2.45rem minmax(0, 1fr) auto;
+  align-items: start;
+  gap: .25rem .8rem;
+  list-style: none;
+  padding: .85rem;
+  cursor: pointer;
+}
+.facebook-card-flip > summary::-webkit-details-marker { display: none; }
+.facebook-card-flip > summary:hover .facebook-flip-label { background: #dcecf9; }
+.facebook-card-flip[open] > summary { border-bottom: 1px solid #dce8f2; }
+.facebook-grade {
+  display: grid;
+  place-items: center;
+  width: 2.42rem;
+  height: 2.42rem;
+  margin-top: .05rem;
+  border-radius: .68rem;
+  background: #e8eef4;
+  color: #384e68;
+  font-size: 1rem;
+  font-weight: 900;
+}
+.grade-A { color: #00533e; background: #d9fae9; }
+.grade-B { color: #14548a; background: #deeffd; }
+.grade-C { color: #775013; background: #fff0ce; }
+.grade-D, .grade-E { color: #59486c; background: #efe8f5; }
+.grade-F { color: #8a3229; background: #fae4de; }
+.facebook-card-main { display: grid; gap: .04rem; min-width: 0; }
+.facebook-card-title { color: #112942; font-size: 1.03rem; font-weight: 850; letter-spacing: -.03em; overflow-wrap: anywhere; }
+.facebook-context { color: #536b82; font-size: .7rem; font-weight: 700; }
+.facebook-summary {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  margin: .2rem 0 0;
+  color: #425b72;
+  font-size: .84rem;
+  line-height: 1.38;
+}
+.facebook-card-flip[open] .facebook-summary { display: block; }
+.facebook-next { padding-top: .2rem; color: #13537d; font-size: .78rem; font-weight: 800; }
+.facebook-card-tools { display: flex; align-items: center; gap: .28rem; flex-wrap: wrap; }
+.facebook-card-tools .tag { font-size: .69rem; }
+.facebook-flip-label {
+  padding: .3rem .56rem;
+  border-radius: .5rem;
+  background: #edf5fc;
+  color: #1a527a;
+  font-size: .76rem;
+  font-weight: 850;
+  white-space: nowrap;
+}
+.facebook-flip-label span { display: inline-block; }
+.facebook-card-flip[open] .facebook-flip-label span { transform: rotate(180deg); }
+.facebook-card-flip[open] .facebook-card-back { animation: facebook-flip-in .2s ease-out both; transform-origin: 50% 0; }
+@keyframes facebook-flip-in { from { transform: perspective(65rem) rotateX(-10deg); opacity: .45; } to { transform: perspective(65rem) rotateX(0); opacity: 1; } }
+.facebook-card-back { padding: .8rem; background: #f9fcff; border-radius: 0 0 .88rem .88rem; }
+.facebook-contact {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: .65rem 1rem;
+  padding: .8rem;
+  border-radius: .68rem;
+  background: #e7f2fa;
+}
+.facebook-contact h2 { color: #163956; font-size: 1.08rem; }
+.facebook-contact p:not(.section-label) { color: #516d83; font-size: .79rem; }
+.facebook-contact .facebook-actions { margin: 0; }
+.facebook-contact a { font-weight: 750; font-size: .82rem; }
+.facebook-edit { display: grid; gap: .65rem; margin-top: .85rem; }
+.facebook-edit-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .55rem .7rem; }
+.facebook-edit label { display: grid; gap: .19rem; font-size: .79rem; font-weight: 750; color: #2e4c65; }
+.facebook-edit input, .facebook-edit select, .facebook-edit textarea { padding: .47rem .55rem; border-color: #b7c9d8; font-weight: 500; font-size: .87rem; }
+.facebook-edit .facebook-checkbox { display: flex; align-items: center; gap: .4rem; }
+.facebook-edit input[type="checkbox"] { width: auto; }
+.facebook-underwrite, .facebook-original > details { padding: .63rem; border-radius: .5rem; border: 1px solid #dde8f1; background: white; }
+.facebook-underwrite summary, .facebook-original summary { cursor: pointer; color: #1a547c; font-size: .86rem; font-weight: 800; }
+.facebook-underwrite .facebook-edit-grid { margin-block: .65rem; }
+.facebook-underwrite p { color: #344e66; font-size: .85rem; }
+.facebook-edit .facebook-actions { margin-top: 0; }
+.facebook-original { display: grid; gap: .4rem; margin-top: .7rem; }
+.facebook-original summary { margin-bottom: .2rem; }
+.facebook-original .action { margin-top: .4rem; }
+.facebook-card button:not(.action), .facebook-ai form button { padding: .37rem .55rem; border: 1px solid #bfd0df; background: white; color: #254d6b; border-radius: .45rem; font-size: .77rem; font-weight: 750; }
+.facebook-card button:not(.action):hover { background: #e9f3fb; }
+.facebook-ai { padding: .75rem; margin-top: .7rem; border: 1px solid #dce8f0; border-radius: .6rem; background: white; }
+.facebook-ai h2 { font-size: .97rem; }
+.facebook-ai p, .facebook-ai dd { font-size: .82rem; color: #3c566d; }
+.facebook-ai dl { display: grid; grid-template-columns: 1fr 1fr; gap: .55rem; margin-top: .55rem; }
+.facebook-ai dt { font-weight: 800; font-size: .76rem; }
+.facebook-stats .stat strong { margin-top: .18rem; font-size: clamp(1rem, 2.1vw, 1.6rem); line-height: 1.22; }
+.facebook-monitor-panel { margin: 0 0 .75rem; }
+.facebook-monitor-panel .panel-head p { color: #526a81; font-size: .8rem; }
+.facebook-monitor-panel a.action { color: white; text-decoration: none; }
+.facebook-monitor-panel .table-wrap { margin-top: .55rem; }
+.facebook-monitor-panel tbody th { text-transform: none; letter-spacing: 0; }
+.facebook-monitor-panel tbody th small { display: block; font-weight: 500; }
+.facebook-timeline { margin: 0; padding: 0; list-style: none; }
+.facebook-timeline li { display: flex; flex-wrap: wrap; gap: .45rem 1rem; padding: .45rem 0; border-top: 1px solid #e7eef5; }
+.facebook-timeline time { min-width: 10rem; font-size: .82rem; color: #35526c; }
+.facebook-timeline p { color: #526a81; font-size: .8rem; }
+@media (max-width: 50rem) {
+  .facebook-card-flip > summary { grid-template-columns: 2rem minmax(0, 1fr); gap: .35rem .58rem; padding: .68rem; }
+  .facebook-grade { width: 2rem; height: 2rem; }
+  .facebook-card-tools { grid-column: 2; }
+  .facebook-edit-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 29rem) {
+  .facebook-nav .facebook-export { margin-inline-start: 0; }
+  .facebook-edit-grid, .facebook-ai dl { grid-template-columns: 1fr; }
+  .facebook-stats { grid-template-columns: 1fr; }
+  .facebook-stats .stat small { display: block; }
+}
+@media (prefers-reduced-motion: reduce) { .facebook-card-flip[open] .facebook-card-back { animation: none; } }
