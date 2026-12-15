@@ -397,6 +397,8 @@ test('OpenAI enrichment extracts all workflow categories with a separate credent
   const enriched = await facebookEnrichment(lead, { FACEBOOK_ENRICHMENT_OPENAI_API_KEY: 'test-key' }, async (url, options) => {
     assert.equal(url, 'https://api.openai.com/v1/responses');
     const body = JSON.parse(options.body);
+    assert.equal(body.model, 'gpt-5.4-mini');
+    assert.equal(body.reasoning.effort, 'none');
     assert.equal(body.store, false);
     assert.doesNotMatch(body.input, /254-555-0100|seller@example.test|Test Seller/);
     return Response.json({ status: 'completed', output: [{ content: [{ type: 'output_text', text: JSON.stringify(expected) }] }] });

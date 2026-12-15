@@ -14,8 +14,8 @@ export async function facebookEnrichment(lead, env, send) {
   if (!listing.trim()) return null;
   const fields = ['summary', ...Object.keys(facebookEnrichmentFields)];
   const payload = {
-    model: 'gpt-5-mini',
-    reasoning: { effort: 'minimal' },
+    model: 'gpt-5.4-mini',
+    reasoning: { effort: 'none' },
     store: false,
     max_output_tokens: 650,
     instructions: [

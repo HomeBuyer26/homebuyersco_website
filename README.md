@@ -79,7 +79,7 @@ For the Royal TSX shortcut, set the Pages production variable `FACEBOOK_VM_HOST`
 
 The monitoring page updates lead counts and quality automatically. The enabled-group roster is a dated snapshot from One Stop Social settings. Webhook matches can reveal additional source groups, and scans that produce no delivery are not visible to Planning.
 
-To enable OpenAI enrichment, add a dedicated project key as the encrypted Pages production secret `FACEBOOK_ENRICHMENT_OPENAI_API_KEY` before deploying. Enrichment uses GPT-5 mini with no tools and omits directly identified contact fields from the API request. Each signed delivery can automatically enrich up to three newly inserted A/B leads. Chris can run enrichment for other leads from the contact card. Confirm the buy box and source for verified comps before incorporating either into deal recommendations.
+To enable OpenAI enrichment, add a dedicated project key as the encrypted Pages production secret `FACEBOOK_ENRICHMENT_OPENAI_API_KEY` before deploying. Enrichment uses GPT-5.4 mini with no tools and omits directly identified contact fields from the API request. Each signed delivery can automatically enrich up to three newly inserted A/B leads. Chris can run enrichment for other leads from the contact card. Confirm the buy box and source for verified comps before incorporating either into deal recommendations.
 
 Sales Planning has a private Facebook leads queue at `/planning/facebook/`. Apply [the Facebook leads SQL](supabase/planning-facebook-leads.sql) in Supabase and add a nonempty shared secret (a long random value is recommended) as `ONE_STOP_SOCIAL_WEBHOOK_SECRET` in the Cloudflare Pages production environment.
 
