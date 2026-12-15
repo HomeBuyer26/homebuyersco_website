@@ -468,6 +468,7 @@ async function planningSaveLead(id, form, jwt, env, send) {
 
 const facebookLeadPath = '/rest/v1/planning_facebook_leads';
 const facebookQueuePath = '/planning/facebook/';
+const oneStopSocialOrigin = 'chrome-extension://nkjdoilemjalabebiilamikinbnkaddg';
 const facebookStatuses = { new: 'New', contacted: 'Contacted', passed: 'Passed' };
 const facebookTemperatures = { hot: 'Hot', warm: 'Warm', cold: 'Cold' };
 
@@ -585,11 +586,22 @@ async function facebookWebhookRow(input) {
 }
 
 export async function handleFacebookLeadWebhook(request, env, send = fetch) {
+  const fromExtension = request.headers.get('Origin') === oneStopSocialOrigin;
+  const corsHeaders = fromExtension ? { 'Access-Control-Allow-Origin': oneStopSocialOrigin } : {};
   const reply = (status, body, extra) => Response.json(body, {
-    status, headers: { 'Cache-Control': 'no-store', ...extra }
+    status, headers: { 'Cache-Control': 'no-store', Vary: 'Origin', ...corsHeaders, ...extra }
   });
-  if (request.method !== 'POST') return reply(405, { error: 'Use POST.' }, { Allow: 'POST' });
   if (new URL(request.url).origin !== planningOrigin) return reply(404, { error: 'Unavailable.' });
+  if (request.method === 'OPTIONS' && fromExtension && request.headers.get('Access-Control-Request-Method') === 'POST') {
+    return new Response(null, { status: 204, headers: {
+      ...corsHeaders,
+      Vary: 'Origin, Access-Control-Request-Method, Access-Control-Request-Headers',
+      'Access-Control-Allow-Methods': 'POST',
+      'Access-Control-Allow-Headers': 'Content-Type, X-Webhook-Signature',
+      'Access-Control-Max-Age': '600'
+    } });
+  }
+  if (request.method !== 'POST') return reply(405, { error: 'Use POST.' }, { Allow: 'POST, OPTIONS' });
   const secret = env.ONE_STOP_SOCIAL_WEBHOOK_SECRET;
   if (typeof secret !== 'string' || secret.length === 0 || !env.SUPABASE_SECRET_KEY) {
     return reply(503, { error: 'Webhook is unavailable.' });
@@ -609,7 +621,10 @@ export async function handleFacebookLeadWebhook(request, env, send = fetch) {
     const difference = expected.reduce((value, byte, index) => value | (byte ^ actual[index]), 0);
     if (difference) return reply(401, { error: 'Invalid credentials.' });
   }
-  if (request.headers.get('Content-Type')?.split(';')[0].trim().toLowerCase() !== 'application/json') {
+  const mediaType = request.headers.get('Content-Type')?.split(';')[0].trim().toLowerCase();
+  // Chrome can label the extension's serialized, signed JSON body as plain text.
+  const signedExtensionText = fromExtension && signature !== null && (mediaType === 'text/plain' || !mediaType);
+  if (mediaType !== 'application/json' && !signedExtensionText) {
     return reply(415, { error: 'Use application/json.' });
   }
   raw ??= await facebookWebhookBytes(request);
