@@ -3,18 +3,21 @@ export const facebookEnrichmentFields = {
   repairs: 'Condition and repairs', risks: 'Risks and missing inputs', next_step: 'Suggested next step'
 };
 
-export async function facebookEnrichment(lead, env, send) {
-  const key = env.FACEBOOK_ENRICHMENT_OPENAI_API_KEY;
-  if (!key) return null;
+export function facebookEnrichmentInput(lead) {
   let listing = [lead.post_text, lead.comment_text].filter(Boolean).join('\n').slice(0, 2300)
     .replace(/https?:\/\/\S+/gi, '[link removed]')
     .replace(/[\w.+-]+@[\w.-]+\.[a-z]{2,}/gi, '[email removed]')
-    .replace(/(?<![\w$])(?:\+?1[ .-]?)?(?:\([2-9]\d{2}\)|[2-9]\d{2})[ .-]*[2-9]\d{2}[ .-]*\d{4}(?!\d)/g, '[phone removed]');
+    .replace(/(?<![\w$])(?:\+?1[ .-]?)?(?:\([2-9]\d{2}\)|[2-9]\d{2})[ .-]*[2-9]\d{2}[ .-]?\d{4}(?!\d)/g, '[phone removed]');
   if (lead.author_name && lead.author_name.length >= 4) listing = listing.replaceAll(lead.author_name, '[author]');
-  if (!listing.trim()) return null;
+  return listing.trim().slice(0, 2300).toWellFormed();
+}
+
+export async function facebookEnrichment(listing, env, send) {
+  const key = env.FACEBOOK_ENRICHMENT_OPENAI_API_KEY;
+  if (!key || !listing) return null;
   const fields = ['summary', ...Object.keys(facebookEnrichmentFields)];
   const payload = {
-    model: 'gpt-5.4-mini',
+    model: 'gpt-6-luna',
     reasoning: { effort: 'none' },
     store: false,
     max_output_tokens: 650,

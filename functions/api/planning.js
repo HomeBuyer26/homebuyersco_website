@@ -1,6 +1,6 @@
 import { facebookGrades, facebookInsight, facebookSourceContact } from './planning-facebook-insights.js';
 import { facebookFields, facebookLeadCard, facebookLeadEdits, facebookMonitorPage, facebookOptions, facebookStatuses, facebookTemperatures } from './planning-facebook-workspace.js';
-import { facebookEnrichment } from './planning-facebook-enrichment.js';
+import { facebookEnrichment, facebookEnrichmentInput } from './planning-facebook-enrichment.js';
 import { planningLeadCsv } from './planning-lead-export.js';
 import { planningActivityCharts, planningActivityDays, planningYoutubePanel, planningYoutubeStats } from './planning-reporting.js';
 
@@ -617,9 +617,11 @@ async function facebookWebhookRow(input) {
   const observed = facebookText(input.posted_at, 64);
   const posted = /^\d{4}-\d\d-\d\dT/.test(observed) ? new Date(observed) : null;
   const sourceRef = Array.from(await facebookDigest(postUrl), (byte) => byte.toString(16).padStart(2, '0')).join('');
+  const authorName = facebookText(input.author_name, 120);
   return {
     source_ref: sourceRef, post_url: postUrl, post_text: postText, comment_text: comment,
-    author_name: facebookText(input.author_name, 120), group_name: facebookText(input.group_name, 160),
+    author_name: authorName, group_name: facebookText(input.group_name, 160),
+    ai_input: facebookEnrichmentInput({ post_text: postText, comment_text: comment, author_name: authorName }),
     market: facebookText(input.market, 120), summary: facebookText(input.summary, 500),
     temperature, temperature_reason: reason, suggested_grade,
     ...facebookSourceContact({ ...input, post_text: postText, comment_text: comment }),
@@ -641,37 +643,36 @@ async function facebookRecordScan(input, rows, count, raw, env, send) {
   }, env, send);
 }
 
-function facebookInsert(path, key, body, env, send, select) {
+function facebookInsert(path, key, body, env, send) {
   const url = new URL(path, planningProject);
   url.searchParams.set('on_conflict', key);
-  if (select) url.searchParams.set('select', select);
   return send(url, {
     method: 'POST',
     headers: {
       apikey: env.SUPABASE_SECRET_KEY, 'Content-Type': 'application/json',
-      Prefer: 'resolution=ignore-duplicates,return=' + (select ? 'representation' : 'minimal')
+      Prefer: 'resolution=ignore-duplicates,return=minimal'
     },
     body: JSON.stringify(body), signal: AbortSignal.timeout(5150)
   });
 }
 
-async function facebookSaveEnrichment(id, lead, env, send) {
+async function facebookSaveEnrichment(id, listing, env, send) {
   if (!env.FACEBOOK_ENRICHMENT_OPENAI_API_KEY || !env.SUPABASE_SECRET_KEY) return 'failed';
   const attempt = new Date().toISOString();
-  const cooldown = new Date(Date.now() - 10 * 60e3).toISOString();
+  const eligible = facebookEnrichmentEligibility();
   try {
     const claim = await planningData(env, send, facebookLeadPath, {
       method: 'PATCH',
-      params: { id: 'eq.' + id, select: 'id', ai_enriched_at: 'is.null', or: '(ai_attempted_at.is.null,ai_attempted_at.lt.' + cooldown + ')' },
+      params: { id: 'eq.' + id, select: 'id', ...eligible },
       body: { ai_attempted_at: attempt }
     });
     if (!claim.ok) return 'failed';
     if (!(await claim.json()).length) return 'pending';
-    const result = await facebookEnrichment(lead, env, send);
+    const result = await facebookEnrichment(listing, env, send);
     if (!result) return 'failed';
     const saved = await planningData(env, send, facebookLeadPath, {
-      method: 'PATCH', params: { id: 'eq.' + id, ai_attempted_at: 'eq.' + attempt, select: 'id' },
-      body: { ai_enrichment: result, ai_enriched_at: new Date().toISOString() }
+      method: 'PATCH', params: { id: 'eq.' + id, ai_attempted_at: 'eq.' + attempt, ai_enriched_at: 'is.null', select: 'id' },
+      body: { ai_enrichment: result, ai_enriched_at: new Date().toISOString(), ai_input: null }
     });
     return saved.ok && (await saved.json()).length ? 'saved' : 'failed';
   } catch {
@@ -679,7 +680,38 @@ async function facebookSaveEnrichment(id, lead, env, send) {
   }
 }
 
-export async function handleFacebookVmHeartbeat(request, env, send = fetch) {
+function facebookEnrichmentEligibility() {
+  const cooldown = new Date(Date.now() - 10 * 60e3).toISOString();
+  return { ai_enriched_at: 'is.null', or: '(ai_attempted_at.is.null,ai_attempted_at.lt.' + cooldown + ')' };
+}
+
+async function facebookDrainEnrichment(env, send) {
+  const concurrent = 5;
+  // Leave time for provider and database timeouts inside the Pages background window.
+  const startBy = Date.now() + 6500;
+  try {
+    const response = await planningData(env, send, facebookLeadPath, {
+      params: {
+        select: 'id,ai_input', ...facebookEnrichmentEligibility(), ai_input: 'not.is.null',
+        order: 'ai_attempted_at.asc.nullsfirst,id.asc', limit: 25
+      }
+    });
+    if (!response.ok) return;
+    const queue = await response.json();
+    for (let offset = 0; offset < queue.length && Date.now() < startBy; offset += concurrent) {
+      await Promise.all(queue.slice(offset, offset + concurrent).map(({ id, ai_input }) =>
+        facebookSaveEnrichment(id, ai_input, env, send)));
+    }
+  } catch {
+    // Pending or interrupted jobs remain available for the next signed heartbeat.
+  }
+}
+
+function facebookScheduleEnrichment(env, send, ctx) {
+  if (env.FACEBOOK_ENRICHMENT_OPENAI_API_KEY && ctx?.waitUntil) ctx.waitUntil(facebookDrainEnrichment(env, send));
+}
+
+export async function handleFacebookVmHeartbeat(request, env, send = fetch, ctx) {
   const reply = (status) => new Response(null, { status, headers: { 'Cache-Control': 'no-store' } });
   if (new URL(request.url).origin !== planningOrigin) return reply(404);
   if (request.method !== 'POST') return reply(405);
@@ -698,6 +730,7 @@ export async function handleFacebookVmHeartbeat(request, env, send = fetch) {
     const saved = await facebookInsert(facebookVmPath, 'observed_at', {
       observed_at: new Date(Number(time) * 1000).toISOString(), chrome_running: browser === '1'
     }, env, send);
+    if (saved.ok) facebookScheduleEnrichment(env, send, ctx);
     return reply(saved.ok ? 204 : 503);
   } catch {
     return reply(503);
@@ -777,16 +810,9 @@ export async function handleFacebookLeadWebhook(request, env, send = fetch, ctx)
 
   try {
     if (unique.length) {
-      const enrich = Boolean(env.FACEBOOK_ENRICHMENT_OPENAI_API_KEY && ctx?.waitUntil && unique.some((row) => ['A', 'B'].includes(row.suggested_grade)));
-      const saved = await facebookInsert(facebookLeadPath, 'source_ref', native ? unique : unique[0], env, send, enrich ? 'id,source_ref' : null);
+      const saved = await facebookInsert(facebookLeadPath, 'source_ref', native ? unique : unique[0], env, send);
       if (!saved.ok) return reply(503, { error: 'Lead could not be saved. Retry later.' });
-      if (enrich) {
-        const inserted = await saved.json();
-        const byRef = new Map(unique.map((row) => [row.source_ref, row]));
-        const candidates = inserted.filter(({ id, source_ref }) =>
-          planningUuid.test(id) && ['A', 'B'].includes(byRef.get(source_ref)?.suggested_grade)).slice(0, 3);
-        ctx.waitUntil(Promise.all(candidates.map(({ id, source_ref }) => facebookSaveEnrichment(id, byRef.get(source_ref), env, send))));
-      }
+      facebookScheduleEnrichment(env, send, ctx);
     }
     if (native && (unique.length || input.scan_id || input.timestamp) &&
         !(await facebookRecordScan(input, unique, candidates.length, raw, env, send)).ok) {
@@ -938,7 +964,7 @@ async function planningSaveFacebookLead(id, form, jwt, env, send) {
     if (!response.ok) throw new Error('Facebook lead could not be loaded.');
     const [lead] = await response.json();
     if (!lead) return new Response(null, { status: 404, headers: planningHeaders() });
-    return facebookBack(id, 'ai', await facebookSaveEnrichment(id, lead, env, send));
+    return facebookBack(id, 'ai', await facebookSaveEnrichment(id, facebookEnrichmentInput(lead), env, send));
   }
   const edits = facebookLeadEdits(form);
   if (!edits) return planningPage('Check the lead details', `<main class="standalone"><h1>Check the lead details</h1><p>Review the email, US phone number, Facebook profile, date and deal numbers.</p><a href="${planningFacebookDetailPath}${id}/">Back to the lead</a></main>`, { status: 400 });

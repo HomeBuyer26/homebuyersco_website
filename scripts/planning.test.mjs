@@ -2,7 +2,7 @@ import { createHmac } from 'node:crypto';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { handleFacebookLeadWebhook, handleFacebookVmHeartbeat, handlePlanning, handleWebsiteQuestion } from '../functions/api/planning.js';
-import { facebookEnrichment } from '../functions/api/planning-facebook-enrichment.js';
+import { facebookEnrichment, facebookEnrichmentInput } from '../functions/api/planning-facebook-enrichment.js';
 import { facebookInsight } from '../functions/api/planning-facebook-insights.js';
 import { facebookLeadEdits } from '../functions/api/planning-facebook-workspace.js';
 
@@ -456,6 +456,75 @@ test('Lead edits validate contacts and preserve explicit zero deal costs', () =>
   assert.equal(facebookInsight({ post_text: 'Assignment fee for off-market house under contract, $150k asking' }).grade, 'D');
 });
 
+test('every signed scan lead queues for enrichment and later runs finish larger deliveries without repeating saved work', async () => {
+  const config = { ...facebookEnv, FACEBOOK_ENRICHMENT_OPENAI_API_KEY: 'test-key' };
+  const jobs = new Map();
+  const requests = [];
+  const background = [];
+  const ctx = { waitUntil: (task) => background.push(task) };
+  const count = 29;
+  const leads = Array.from({ length: count }, (_, index) => ({
+    author: 'Fictional Seller', url: 'https://www.facebook.com/groups/1000/posts/' + (1200 + index) + '/',
+    text: 'Contract assignment fee for off-market house under contract. Asking $150k. Contact seller@example.test.'
+  }));
+  const responseBody = Object.fromEntries(
+    ['summary', 'property', 'seller', 'terms', 'repairs', 'risks', 'next_step'].map((field) => [field, 'Example ' + field])
+  );
+  const send = async (url, options) => {
+    if (url === 'https://api.openai.com/v1/responses') {
+      requests.push(JSON.parse(options.body));
+      return Response.json({ status: 'completed', output: [{ content: [{ type: 'output_text', text: JSON.stringify(responseBody) }] }] });
+    }
+    if (url.pathname === '/rest/v1/planning_facebook_scan_events') return new Response(null, { status: 201 });
+    assert.equal(url.pathname, '/rest/v1/planning_facebook_leads');
+    if (options.method === 'POST') {
+      JSON.parse(options.body).forEach((row, index) => {
+        assert.ok(['D', 'E', 'F'].includes(row.suggested_grade));
+        assert.doesNotMatch(row.ai_input, /seller@example.test/);
+        if (!jobs.has(row.source_ref)) {
+          jobs.set(row.source_ref, { id: id.slice(0, -4) + String(index).padStart(4, '0'), ai_input: row.ai_input });
+        }
+      });
+      return new Response(null, { status: 201 });
+    }
+    if (options.method === 'GET') {
+      assert.equal(url.searchParams.get('ai_input'), 'not.is.null');
+      assert.equal(url.searchParams.get('ai_enriched_at'), 'is.null');
+      assert.equal(url.searchParams.has('grade'), false);
+      return Response.json([...jobs.values()].filter((job) => job.ai_input).slice(0, Number(url.searchParams.get('limit'))));
+    }
+    const job = [...jobs.values()].find((entry) => url.searchParams.get('id') === 'eq.' + entry.id);
+    const fields = JSON.parse(options.body);
+    if (fields.ai_attempted_at) {
+      if (job.ai_attempted_at || job.ai_enriched_at) return Response.json([]);
+    } else {
+      assert.equal(fields.ai_input, null);
+      assert.equal(url.searchParams.get('ai_attempted_at'), 'eq.' + job.ai_attempted_at);
+    }
+    Object.assign(job, fields);
+    return Response.json([{ id: job.id }]);
+  };
+  const deliver = async () => {
+    const body = JSON.stringify({ event: 'scan_completed', scan_id: 'queue-test', leads });
+    const signature = createHmac('sha256', facebookSecret).update(body).digest('hex');
+    const input = new Request(origin + '/api/one-stop-social', {
+      method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Webhook-Signature': signature }, body
+    });
+    const response = await handleFacebookLeadWebhook(input, config, send, ctx);
+    assert.equal(response.status, 200);
+    assert.equal((await response.json()).received, count);
+    await Promise.all(background.splice(0));
+  };
+  await deliver();
+  assert.equal(jobs.size, count);
+  assert.ok(requests.length > 3 && requests.length < count);
+  await deliver();
+  assert.equal(requests.length, count);
+  await deliver();
+  assert.equal(requests.length, count);
+  assert.ok([...jobs.values()].every((job) => job.ai_enriched_at && job.ai_enrichment.terms === responseBody.terms));
+});
+
 test('VM heartbeat validates a short-lived signature before writing state', async () => {
   const { privateKey, publicKey } = await crypto.subtle.generateKey(
     { name: 'RSASSA-PKCS1-v1_5', modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: 'SHA-256' },
@@ -468,25 +537,38 @@ test('VM heartbeat validates a short-lived signature before writing state', asyn
   const ping = (chrome) => new Request(origin + '/api/facebook-vm-health', {
     method: 'POST', headers: { 'X-Heartbeat-Time': time, 'X-Heartbeat-Chrome': chrome, 'X-Heartbeat-Signature': signature }
   });
-  const config = { ...env, FACEBOOK_VM_PUBLIC_KEY: key };
-  assert.equal((await handleFacebookVmHeartbeat(ping('0'), config, () => assert.fail('Tampered ping wrote data'))).status, 401);
+  const config = { ...env, FACEBOOK_VM_PUBLIC_KEY: key, FACEBOOK_ENRICHMENT_OPENAI_API_KEY: 'test-key' };
+  const tasks = [];
+  const ctx = { waitUntil: (task) => tasks.push(task) };
+  assert.equal((await handleFacebookVmHeartbeat(ping('0'), config, () => assert.fail('Tampered ping wrote data'), ctx)).status, 401);
+  assert.equal(tasks.length, 0);
   const accepted = await handleFacebookVmHeartbeat(ping('1'), config, async (url, options) => {
+    if (options.method === 'GET') {
+      assert.equal(url.pathname, '/rest/v1/planning_facebook_leads');
+      assert.equal(url.searchParams.get('select'), 'id,ai_input');
+      return Response.json([]);
+    }
     assert.equal(url.pathname, '/rest/v1/planning_facebook_vm');
     assert.equal(JSON.parse(options.body).chrome_running, true);
     return new Response(null, { status: 201 });
-  });
+  }, ctx);
   assert.equal(accepted.status, 204);
+  assert.equal(tasks.length, 1);
+  await Promise.all(tasks);
 });
 
 test('OpenAI enrichment extracts all workflow categories with a separate credential and omits direct contact details', async () => {
   const lead = { author_name: 'Test Seller', post_text: 'Test Seller is asking $150k, needs repairs. Call 254-555-0100, seller@example.test.' };
   const expected = { summary: 'Fixer listing', property: 'House', seller: 'Ownership unknown',
     terms: '$150k asking', repairs: 'Repairs mentioned', risks: 'Verify comparable sales', next_step: 'Confirm assignment rights' };
-  assert.equal(await facebookEnrichment(lead, {}, () => assert.fail('OpenAI called with no key')), null);
-  const enriched = await facebookEnrichment(lead, { FACEBOOK_ENRICHMENT_OPENAI_API_KEY: 'test-key' }, async (url, options) => {
+  const input = facebookEnrichmentInput(lead);
+  assert.equal(await facebookEnrichment(input, {}, () => assert.fail('OpenAI called with no key')), null);
+  const enriched = await facebookEnrichment(input, { FACEBOOK_ENRICHMENT_OPENAI_API_KEY: 'test-key' }, async (url, options) => {
     assert.equal(url, 'https://api.openai.com/v1/responses');
     const body = JSON.parse(options.body);
-    assert.equal(body.model, 'gpt-5.4-mini');
+    assert.equal(body.model, 'gpt-6-luna');
+    assert.equal(body.max_output_tokens, 650);
+    assert.equal(body.tools, undefined);
     assert.equal(body.reasoning.effort, 'none');
     assert.equal(body.store, false);
     assert.doesNotMatch(body.input, /254-555-0100|seller@example.test|Test Seller/);
