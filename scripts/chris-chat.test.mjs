@@ -1,11 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
+import { workerSources } from './worker-sources.mjs';
 
-const modules = await Promise.all(['seller-resources', 'planning', 'chris-inbox', 'chris-chat'].map(name =>
-  readFile(new URL('../functions/api/' + name + '.js', import.meta.url), 'utf8')));
 const { handleChrisChat, handleChrisInbox } = await import('data:text/javascript;base64,' + Buffer.from(
-  modules.join('\n') + '\nexport { handleChrisChat, handleChrisInbox };'
+  await workerSources() + '\nexport { handleChrisChat, handleChrisInbox };'
 ).toString('base64'));
 
 const home = 'https://homebuyersco.com';

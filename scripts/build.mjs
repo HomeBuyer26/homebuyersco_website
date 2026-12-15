@@ -1,6 +1,7 @@
 import { appendFile, cp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import { join } from 'node:path';
+import { workerSources } from './worker-sources.mjs';
 
 const business = 'Home Buyers CO';
 const origin = 'https://homebuyersco.com';
@@ -402,15 +403,11 @@ await rm('dist', { recursive: true, force: true });
 await mkdir('dist', { recursive: true });
 await cp('public', 'dist', { recursive: true });
 if (reviewNoIndex) await appendFile('dist/_headers', '  X-Robots-Tag: noindex, nofollow\n');
-const handler = await readFile('functions/api/seller-resources.js', 'utf8');
-const planningHandler = await readFile('functions/api/planning.js', 'utf8');
-const inboxHandler = await readFile('functions/api/chris-inbox.js', 'utf8');
-const chatHandler = await readFile('functions/api/chris-chat.js', 'utf8');
 const guidePdf = await readFile('content/home-buyers-co-seller-prep-guide.pdf', 'base64');
-await writeFile('dist/_worker.js', [handler, planningHandler, inboxHandler, chatHandler].join('\n') + `
+await writeFile('dist/_worker.js', await workerSources() + `
 const guidePdf = ${JSON.stringify(guidePdf)};
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     const url = new URL(request.url);
     if (url.hostname === 'www.homebuyersco.com') {
       url.hostname = 'homebuyersco.com';
@@ -426,7 +423,10 @@ export default {
       return onRequest({ request, env });
     }
     if (url.pathname === '/api/one-stop-social') {
-      return handleFacebookLeadWebhook(request, env);
+      return handleFacebookLeadWebhook(request, env, fetch, ctx);
+    }
+    if (url.pathname === '/api/facebook-vm-health') {
+      return handleFacebookVmHeartbeat(request, env);
     }
     if (url.pathname === '/api/website-questions') {
       return handleWebsiteQuestion(request, env);
