@@ -70,7 +70,7 @@ function chrisPage({ view, content, owner = false, thread = false, notice = '', 
       ${notice ? `<p id="inbox-status" class="app-status" role="status">${planningEscape(notice)}</p>` : ''}
       ${owner ? `<nav class="app-nav" aria-label="Inbox views">${navigation}</nav>` : ''}
       <div class="app-workspace">${content}</div>
-      <footer class="app-footer"><a href="/">Website</a><a href="/planning/">Sales Planning</a></footer>
+      <footer class="app-footer"><a href="/">Website</a><a href="/planning/">Dashboard</a><a href="/planning/leads/">Leads</a></footer>
     </main></body></html>`, { status, headers });
 }
 

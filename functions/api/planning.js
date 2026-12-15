@@ -7,7 +7,6 @@ const planningRoot = '/planning/';
 const planningOwner = 'thehomebuyerscompany@gmail.com';
 const planningName = 'Chris Beckman';
 const planningProject = 'https://fqlyyqtopdpvfcutxppi.supabase.co';
-const planningZone = 'e69d3a2831fa19ccaecc415cfa453454';
 const planningPublicKey = 'sb_publishable_e-AVZ7Y_ngvb34WZFdopuQ_bmD_lzP_';
 const planningCookie = '__Host-homebuyers-planning';
 const planningStages = {
@@ -17,6 +16,20 @@ const planningStages = {
 const planningLeadPath = '/rest/v1/planning_dot_deals';
 const planningEditPath = '/rest/v1/planning_leads';
 const planningQuestionsPath = '/rest/v1/website_questions';
+const planningQueuePath = '/planning/leads/';
+const planningMonitorPath = planningQueuePath + 'monitor/';
+const planningQueueData = '/rest/v1/planning_lead_queue';
+const planningPipelineData = '/rest/v1/planning_pipeline_totals';
+const planningAppointmentsPath = '/rest/v1/chris_inbox_appointments';
+const planningInboxPath = '/chris-inbox/';
+const planningPipelineStages = {
+  new: 'New', pending_confirmation: 'Needs confirmation', contacted: 'Contacted',
+  evaluating: 'Evaluating', offer: 'Offer out', under_contract: 'Under contract', closed: 'Closed', passed: 'Passed'
+};
+const planningSourceLabels = { facebook: 'Facebook', dot: 'Dot' };
+const planningOpenFilter = 'not.in.(closed,passed)';
+const planningPriorityFilter = { source: 'eq.facebook', grade: 'in.(A,B)', stage: planningOpenFilter };
+const planningQueueFields = 'id,source,stage,title,context,synopsis,next_action,follow_up_on,activity_at,grade,temperature,group_name';
 const planningFields = 'id,source_ref,title,source,source_status,market,stage,property_address,contact_name,contact_email,contact_phone,next_action,follow_up_on,notes,owner_notes,recorded_on,updated_at';
 
 const planningEscape = (input) => String(input ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -38,7 +51,7 @@ function planningHeaders(extra = {}) {
 }
 
 function planningPage(title, content, { status = 200, screen = 'entry', script = false, facebook = false } = {}) {
-  return new Response(`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>${planningEscape(title)} | Home Buyers CO Planning</title><link rel="icon" href="/favicon.ico"><link rel="stylesheet" href="/assets/planning.css?v=facebook-2">${script ? '<script src="/assets/planning-password.js?v=2" defer></script>' : ''}${facebook ? '<link rel="stylesheet" href="/assets/planning-facebook.css"><script src="/assets/planning-facebook.js?v=2" defer></script>' : ''}</head><body class="${screen}">${content}</body></html>`, {
+  return new Response(`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>${planningEscape(title)} | Home Buyers CO Planning</title><link rel="icon" href="/favicon.ico"><link rel="stylesheet" href="/assets/planning.css?v=facebook-2">${screen === 'dashboard' ? '<link rel="stylesheet" href="/assets/planning-dashboard.css">' : ''}${script ? '<script src="/assets/planning-password.js?v=2" defer></script>' : ''}${facebook ? '<link rel="stylesheet" href="/assets/planning-facebook.css?v=3"><script src="/assets/planning-facebook.js?v=2" defer></script>' : ''}</head><body class="${screen}">${content}</body></html>`, {
     status, headers: planningHeaders({ 'Content-Type': 'text/html; charset=utf-8' })
   });
 }
@@ -296,140 +309,135 @@ export async function handleWebsiteQuestion(request, env, send = fetch) {
   return reply({ error: 'Please try again.' }, 503);
 }
 
-async function planningTraffic(env, send, day) {
-  if (!env.CLOUDFLARE_ANALYTICS_TOKEN) return null;
+function planningShell(active, title, subtitle, content, { facebook = false } = {}) {
+  const nav = [
+    ['dashboard', planningRoot, 'Dashboard', '▦'],
+    ['leads', planningQueuePath, 'Leads', '▤'],
+    ['inbox', planningInboxPath, 'Inbox', '✦']
+  ].map(([key, href, label, icon]) =>
+    `<a href="${href}"${active === key ? ' aria-current="page"' : ''}><span aria-hidden="true">${icon}</span>${label}</a>`
+  ).join('');
+  return planningPage(title, `<div class="shell"><aside class="rail">
+    <a class="wordmark" href="${planningRoot}"><img src="/assets/home-buyers-wordmark-clean.png" alt="Home Buyers CO dashboard"></a>
+    <p class="rail-label">Sales planning</p><nav aria-label="Planning">${nav}</nav>
+    <div class="rail-foot"><div class="avatar" aria-hidden="true">CB</div><span>${planningName}</span><form method="post" action="/planning/sign-out/"><button type="submit">Sign out</button></form></div>
+    </aside><main class="workspace"><header class="workspace-head"><div><h1>${planningEscape(title)}</h1><p>${planningEscape(subtitle)}</p></div><div class="today">${planningDay(planningToday())}</div></header>${content}</main></div>`,
+  { screen: 'dashboard', facebook });
+}
+
+function planningStat(label, value, hint, icon, href) {
+  const display = typeof value === 'string' ? planningEscape(value) : planningNumber(value);
+  const content = `<span class="stat-icon" aria-hidden="true">${icon}</span><p>${label}</p><strong>${display}</strong><small>${hint}</small>`;
+  return href ? `<a class="stat dashboard-stat-link" href="${planningEscape(href)}">${content}</a>` : `<article class="stat">${content}</article>`;
+}
+
+function planningQueueLink(params = {}) {
+  const query = new URLSearchParams(Object.entries(params).filter(([, value]) => value !== '' && value != null));
+  return planningQueuePath + (query.size ? '?' + query : '');
+}
+
+function planningQueueItemLink(row) {
+  const prefix = row.source === 'facebook' ? planningQueuePath + 'facebook/' : planningQueuePath;
+  return prefix + row.id + '/';
+}
+
+const planningLocalDate = new Intl.DateTimeFormat('en-US', {
+  dateStyle: 'medium', timeStyle: 'short', timeZone: 'America/Chicago'
+});
+
+function planningLocalTime(value) {
+  const date = new Date(value);
+  return value && Number.isFinite(date.getTime()) ? planningLocalDate.format(date) + ' CT' : '';
+}
+
+async function planningOptionalRows(env, send, path, jwt, params) {
   try {
-    const from = new Date(day + 'T00:00:00Z');
-    from.setUTCDate(from.getUTCDate() - 13);
-    const query = `query PlanningVisits($zone: string!, $since: Time!, $until: Time!) {
-      viewer { zones(filter: {zoneTag: $zone}) {
-        httpRequestsAdaptiveGroups(limit: 14, orderBy: [date_ASC], filter:{
-          datetime_geq: $since, datetime_leq: $until, requestSource: "eyeball",
-          clientRequestHTTPHost_in: ["homebuyersco.com","www.homebuyersco.com"],
-          clientRequestPath_notlike: "/planning%"
-        }) { dimensions { date } sum { visits } }
-      } }
-    }`;
-    const r = await send('https://api.cloudflare.com/client/v4/graphql', {
-      method: 'POST', signal: AbortSignal.timeout(5200),
-      headers: { Authorization: 'Bearer ' + env.CLOUDFLARE_ANALYTICS_TOKEN, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ query, variables: { zone: planningZone, since: from.toISOString(), until: day + 'T23:59:59Z' } })
-    });
-    const json = await r.json();
-    const groups = json.data?.viewer?.zones?.[0]?.httpRequestsAdaptiveGroups;
-    if (!r.ok || json.errors?.length || !Array.isArray(groups)) return null;
-    const byDay = new Map(groups.map((row) => [row.dimensions.date, row.sum.visits]));
-    return Array.from({ length: 14 }, (_, offset) => {
-      const date = new Date(from);
-      date.setUTCDate(date.getUTCDate() + offset);
-      const key = date.toISOString().slice(0, 10);
-      return { date: key, visits: byDay.get(key) ?? 0 };
-    });
+    const response = await planningData(env, send, path, { jwt, params });
+    return response.ok ? await response.json() : null;
   } catch {
     return null;
   }
 }
 
-async function planningYoutube(env, send) {
-  if (!env.YOUTUBE_DATA_API_KEY) return null;
-  const fetchStats = async (route, params) => {
-    const url = new URL('https://www.googleapis.com/youtube/v3/' + route);
-    url.search = new URLSearchParams({ part: 'statistics', ...params });
-    const r = await send(url, { headers: { 'X-Goog-Api-Key': env.YOUTUBE_DATA_API_KEY }, signal: AbortSignal.timeout(5200) });
-    return r.ok ? (await r.json()).items?.[0]?.statistics : null;
-  };
-  const [channel, video] = await Promise.allSettled([
-    fetchStats('channels', { forHandle: 'TheWholesaleRookie' }), fetchStats('videos', { id: 'Z15LuJzy9gU' })
-  ]);
-  return { channel: channel.value ?? null, video: video.value ?? null };
-}
-
-function planningShell(active, title, subtitle, content) {
-  return planningPage(title, `<div class="shell"><aside class="rail"><a class="wordmark" href="/"><img src="/assets/home-buyers-wordmark-clean.png" alt="Home Buyers CO"></a><p class="rail-label">Sales planning</p><nav aria-label="Planning"><a href="/planning/"${active === 'overview' ? ' aria-current="page"' : ''}><span aria-hidden="true">▦</span> Overview</a><a href="/planning/leads/"${active === 'leads' ? ' aria-current="page"' : ''}><span aria-hidden="true">▤</span> Leads</a><a href="/planning/questions/"${active === 'questions' ? ' aria-current="page"' : ''}><span aria-hidden="true">✦</span> Questions</a><a href="/planning/facebook/"${active === 'facebook' ? ' aria-current="page"' : ''}><span aria-hidden="true">▣</span> Facebook leads</a></nav><div class="rail-foot"><div class="avatar" aria-hidden="true">CB</div><span>${planningName}</span><form method="post" action="/planning/sign-out/"><button type="submit">Sign out</button></form></div></aside><main class="workspace"><header class="workspace-head"><div><p class="section-label">Private workspace</p><h1>${planningEscape(title)}</h1><p>${planningEscape(subtitle)}</p></div><div class="today">${planningDay(planningToday())}</div></header>${content}</main></div>`, { screen: 'dashboard', facebook: active === 'facebook' });
-}
-
-async function planningQuestions(url, jwt, env, send) {
-  const pageSize = 20;
-  const page = Math.min(10000, Math.max(1, Math.floor(Number(url.searchParams.get('page'))) || 1));
-  const response = await planningData(env, send, planningQuestionsPath, {
-    jwt, count: true,
-    params: { select: 'email,question,created_at', order: 'created_at.desc,id.desc', limit: pageSize, offset: (page - 1) * pageSize }
-  });
-  if (!response.ok) throw new Error('Could not load questions.');
-  const rows = await response.json();
-  const chicagoTime = new Intl.DateTimeFormat('en-US', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'America/Chicago' });
-  const list = rows.map(({ email, question, created_at }) => {
-    const replyTo = email ? 'mailto:' + encodeURIComponent(email).replace('%40', '@') : '';
-    return `<article class="panel"><div class="panel-head"><h2>${planningEscape(email || 'Website visitor')}</h2><time datetime="${planningEscape(created_at)}">${planningEscape(chicagoTime.format(new Date(created_at)))}</time></div><p class="source-notes">${planningEscape(question)}</p>${replyTo ? `<a href="${replyTo}">Reply by email →</a>` : ''}</article>`;
-  }).join('');
-  const total = planningCount(response);
-  const previous = page > 1 ? `<a href="/planning/questions/?page=${page - 1}">← Previous</a>` : '';
-  const next = page * pageSize < total ? `<a href="/planning/questions/?page=${page + 1}">Next →</a>` : '';
-  const pagination = previous || next ? `<nav class="pagination" aria-label="Question pages"><div>${previous}${next}</div></nav>` : '';
-  return planningShell('questions', 'Website questions', 'Read and reply to messages from the Ask Chris button.', `
-    <p><a href="/chris-inbox/">Open Chris’s Inbox →</a></p><div class="question-inbox">${list || '<div class="panel empty"><strong>No questions here yet.</strong></div>'}</div>${pagination}`);
-}
-
-function planningStat(label, value, hint, icon) {
-  const display = typeof value === 'string' ? planningEscape(value) : planningNumber(value);
-  return `<article class="stat"><span class="stat-icon" aria-hidden="true">${icon}</span><p>${label}</p><strong>${display}</strong><small>${hint}</small></article>`;
-}
-
-function planningMissing(title, message, link, linkLabel) {
-  return `<article class="panel missing"><div class="panel-head"><h2>${title}</h2><span class="tag">Source setup</span></div><p>${message}</p><a href="${link}">${linkLabel} ↗</a></article>`;
+function planningOverviewItems(rows, empty, showDue) {
+  if (!rows?.length) return '<p class="dashboard-muted">' + (rows === null ? 'Temporarily unavailable.' : empty) + '</p>';
+  const e = planningEscape;
+  return `<ul class="dashboard-list">${rows.map((row) => `<li>
+    <div><a href="${e(planningQueueItemLink(row))}">${e(row.title)}</a>
+    <p>${e(row.next_action || row.context || planningPipelineStages[row.stage])}</p></div>
+    <span class="tag">${showDue ? e(planningDay(row.follow_up_on)) : e(planningSourceLabels[row.source] + (row.grade ? ' · ' + row.grade : ''))}</span>
+  </li>`).join('')}</ul>`;
 }
 
 async function planningOverview(jwt, env, send) {
   const day = planningToday();
-  const leadMetric = (params) => planningMetric(env, send, planningLeadPath, { select: 'id', ...params }, jwt);
-  const [open, expected, offers, seller, rookie, stageTotals, traffic, youtube, facebookNew] = await Promise.all([
-    leadMetric({ stage: 'not.in.(closed,passed)' }),
-    leadMetric({ stage: 'not.in.(closed,passed)', follow_up_on: 'lte.' + day }),
-    leadMetric({ stage: 'in.(offer,under_contract)' }),
-    planningMetric(env, send, '/rest/v1/seller_resource_signups', { select: 'id' }),
-    planningMetric(env, send, '/rest/v1/wholesale_rookie_email_signups', { select: 'email', unsubscribed_at: 'is.null' }),
-    Promise.all(Object.keys(planningStages).map((stage) => leadMetric({ stage: 'eq.' + stage }))),
-    planningTraffic(env, send, new Date(Date.now() - 86400000).toISOString().slice(0, 10)), planningYoutube(env, send),
-    planningMetric(env, send, facebookLeadPath, { select: 'id', status: 'eq.new' }, jwt)
+  const active = { stage: planningOpenFilter };
+  const followUps = { ...active, follow_up_on: 'lte.' + day };
+  const now = new Date().toISOString();
+  const rows = (path, params) => planningOptionalRows(env, send, path, jwt, params);
+  const [pipeline, due, dueLeads, highPriority, waiting, nextAppointments, scan, vm] = await Promise.all([
+    rows(planningPipelineData, { select: 'source,stage,total' }),
+    planningMetric(env, send, planningQueueData, { select: 'id', ...followUps }, jwt),
+    rows(planningQueueData, { select: planningQueueFields, ...followUps, limit: 4, order: 'follow_up_on.asc,activity_at.desc,id.asc' }),
+    rows(planningQueueData, { select: planningQueueFields, ...planningPriorityFilter, limit: 4, order: 'grade.asc,activity_at.desc,id.asc' }),
+    planningMetric(env, send, planningQuestionsPath, { select: 'id', inbox_status: 'eq.waiting' }, jwt),
+    rows(planningAppointmentsPath, { select: 'id,title,starts_at', status: 'eq.scheduled', starts_at: 'gte.' + now, limit: 2, order: 'starts_at.asc,id.asc' }),
+    rows(facebookScanPath, { select: 'reported_at,matches', order: 'reported_at.desc', limit: 1 }),
+    rows(facebookVmPath, { select: 'received_at,chrome_running', order: 'observed_at.desc', limit: 1 })
   ]);
-  const stageMax = Math.max(1, ...stageTotals.filter(Number.isFinite));
-  const bars = Object.entries(planningStages).map(([key, label], i) => {
-    const value = stageTotals[i];
-    return `<li><span>${label}</span>${value == null ? '<span></span>' : `<meter min="0" max="${stageMax}" value="${value}" aria-label="${label}"></meter>`}<strong>${planningNumber(value)}</strong></li>`;
-  }).join('');
-  const visits = traffic?.reduce((sum, row) => sum + row.visits, 0);
-  const largestVisit = traffic && Math.max(1, ...traffic.map((row) => row.visits));
-  const trafficCard = traffic
-    ? `<article class="panel traffic"><div class="panel-head"><h2>Website visits</h2><span class="tag">14 days · UTC</span></div><strong class="figure">${planningNumber(visits)}</strong><div class="visit-graph" aria-label="Home Buyers CO visits by day">${traffic.map((row) => `<div title="${planningDay(row.date)}: ${row.visits} visits"><meter min="0" max="${largestVisit}" value="${row.visits}" aria-label="${planningDay(row.date)} visits"></meter></div>`).join('')}</div><div class="graph-label"><span>${planningDay(traffic[0].date)}</span><span>${planningDay(traffic.at(-1).date)}</span></div></article>`
-    : planningMissing('Website visits', 'Connect a read-only Cloudflare analytics token to show a 14-day traffic chart here.', 'https://dash.cloudflare.com/', 'Open Cloudflare');
-  const ytCount = (value) => typeof value === 'string' && /^\d+$/.test(value) ? Number(value) : null;
-  const channel = youtube?.channel;
-  const video = youtube?.video;
-  const youtubeCard = channel || video
-    ? `<article class="panel"><div class="panel-head"><h2>YouTube</h2><span class="tag">Public totals</span></div><dl class="summary"><div><dt>Channel views</dt><dd>${planningNumber(ytCount(channel?.viewCount))}</dd></div><div><dt>Subscribers</dt><dd>${planningNumber(ytCount(channel?.subscriberCount))}</dd></div><div><dt>Episode 1 views</dt><dd>${planningNumber(ytCount(video?.viewCount))}</dd></div><div><dt>Episode 1 likes</dt><dd>${planningNumber(ytCount(video?.likeCount))}</dd></div><div><dt>Episode 1 comments</dt><dd>${planningNumber(ytCount(video?.commentCount))}</dd></div></dl><a href="https://www.youtube.com/@TheWholesaleRookie">View channel ↗</a></article>`
-    : planningMissing('YouTube', 'Connect the YouTube Data API to see channel views and subscribers, plus views, likes, and comments on Episode 1.', 'https://www.youtube.com/@TheWholesaleRookie', 'View channel');
-  return planningShell('overview', 'Sales overview', 'Your pipeline, follow-ups and audience in one place.', `<section class="stats" aria-label="Sales metrics">${planningStat('Open leads', open, 'Excludes closed and passed deals', '▤')}${planningStat('Follow-ups due', expected, 'Today and overdue', '◷')}${planningStat('Offers and contracts', offers, 'Offers out or under contract', '◇')}</section><a class="facebook-overview" href="/planning/facebook/"><span><strong>Facebook leads</strong><small>Work your One Stop Social matches</small></span><span>${facebookNew == null ? 'Open queue' : planningNumber(facebookNew) + ' new'} →</span></a><div class="overview-grid"><section class="panel"><div class="panel-head"><h2>Pipeline by stage</h2><a href="/planning/leads/">View leads →</a></div><ul class="bars">${bars}</ul></section><section class="panel"><div class="panel-head"><h2>Email signups</h2><span class="tag">All time</span></div><dl class="summary"><div><dt>Home Buyers CO seller guide</dt><dd>${planningNumber(seller)}</dd></div><div><dt>Active Rookie Notes subscribers</dt><dd>${planningNumber(rookie)}</dd></div></dl><p class="explain">Email signups and sales leads are tracked separately.</p></section>${trafficCard}${youtubeCard}</div>`);
+  const tally = (check) => pipeline?.filter(check).reduce((total, row) => total + row.total, 0) ?? null;
+  const open = (row) => row.stage !== 'closed' && row.stage !== 'passed';
+  const offers = tally((row) => row.stage === 'offer' || row.stage === 'under_contract');
+  const stages = Object.entries(planningPipelineStages)
+    .map(([key, label]) => ({ key, label, count: tally((row) => row.stage === key) }))
+    .filter(({ count }) => count > 0);
+  const max = Math.max(1, ...stages.map(({ count }) => count));
+  const e = planningEscape;
+  const dueLink = planningQueueLink({ focus: 'due' });
+  const priorityLink = planningQueueLink({ focus: 'priority' });
+  const pulse = vm?.[0];
+  const heartbeatLive = pulse && Date.now() - Date.parse(pulse.received_at) < 15 * 60e3;
+  const vmSummary = vm === null ? 'Unavailable' : !pulse ? 'Waiting for heartbeat' :
+    !heartbeatLive ? 'Heartbeat stale' : pulse.chrome_running ? 'Online · Chrome running' : 'Online · Chrome closed';
+  const scanSummary = scan === null ? 'Unavailable' : scan.length ? planningLocalTime(scan[0].reported_at) + ' · ' + scan[0].matches + ' matches' : 'Waiting for a scan with new matches';
+  const appointments = nextAppointments?.length
+    ? `<ul class="dashboard-list">${nextAppointments.map((item) =>
+        `<li><div><a href="${planningInboxPath}appointments/?edit=${e(item.id)}">${e(item.title)}</a><p>${e(planningLocalTime(item.starts_at))}</p></div></li>`
+      ).join('')}</ul>`
+    : `<p class="dashboard-muted">${nextAppointments === null ? 'Appointments are temporarily unavailable.' : 'No upcoming appointments.'}</p>`;
+  return planningShell('dashboard', 'Dashboard', 'Your leads, follow-ups and conversations in one place.', `
+    <section class="stats dashboard-stats" aria-label="Work to do">
+      ${planningStat('Open leads', tally(open), 'Facebook and Dot', '▤', planningQueuePath)}
+      ${planningStat('Follow-ups due', due, 'Today and overdue', '◷', dueLink)}
+      ${planningStat('Offers and contracts', offers, 'Deals in progress', '◇', planningQueueLink({ focus: 'offers' }))}
+      ${planningStat('Inbox waiting', waiting, 'Questions and requests', '✦', planningInboxPath + '?queue=waiting')}
+    </section>
+    <div class="overview-grid dashboard-grid">
+      <section class="panel dashboard-panel"><div class="panel-head"><h2>Follow-ups</h2><a href="${e(dueLink)}">View due →</a></div>
+        ${planningOverviewItems(dueLeads, 'Nothing due today.', true)}</section>
+      <section class="panel dashboard-panel"><div class="panel-head"><h2>Priority leads</h2><a href="${e(priorityLink)}">View A–B leads →</a></div>
+        ${planningOverviewItems(highPriority, 'No open A–B Facebook leads.', false)}</section>
+      <section class="panel dashboard-panel"><div class="panel-head"><h2>Pipeline</h2><a href="${e(planningQueueLink({ stage: 'all' }))}">All stages →</a></div>
+        <div class="dashboard-source-list">${Object.entries(planningSourceLabels).map(([key, label]) =>
+          `<a href="${e(planningQueueLink({ source: key }))}">${label}<strong>${planningNumber(tally((row) => row.source === key && open(row)))}</strong></a>`
+        ).join('')}</div>
+        ${stages.length ? `<ul class="bars">${stages.map(({ key, label, count }) =>
+          `<li><a href="${e(planningQueueLink({ stage: key }))}">${label}</a><meter min="0" max="${max}" value="${count}" aria-label="${label}"></meter><strong>${count}</strong></li>`
+        ).join('')}</ul>` : `<p class="dashboard-muted">${pipeline === null ? 'Pipeline temporarily unavailable.' : 'No leads yet.'}</p>`}
+      </section>
+      <section class="panel dashboard-panel"><div class="panel-head"><h2>Inbox and appointments</h2><a href="${planningInboxPath}">Open Inbox →</a></div>
+        <p class="dashboard-muted">${waiting == null ? 'Inbox count temporarily unavailable.' : waiting === 0 ? 'No conversations waiting.' : waiting + (waiting === 1 ? ' conversation waiting.' : ' conversations waiting.')}</p>
+        ${appointments}<a class="dashboard-inline-link" href="${planningInboxPath}appointments/">Manage appointments →</a>
+      </section>
+      <section class="panel dashboard-panel dashboard-monitor"><div class="panel-head"><h2>Facebook group monitoring</h2><a href="${planningMonitorPath}">Groups &amp; scan health →</a></div>
+        <dl class="summary"><div><dt>VM heartbeat</dt><dd>${e(vmSummary)}</dd></div><div><dt>Latest lead delivery</dt><dd>${e(scanSummary)}</dd></div></dl>
+      </section>
+    </div>`);
 }
 
 function planningStageOptions(value, emptyLabel) {
   return (emptyLabel ? `<option value="">${emptyLabel}</option>` : '') +
     Object.entries(planningStages).map(([key, label]) => `<option value="${key}"${key === value ? ' selected' : ''}>${label}</option>`).join('');
-}
-
-async function planningLeads(url, jwt, env, send) {
-  const stage = url.searchParams.get('stage');
-  const page = Math.min(10000, Math.max(1, Math.floor(Number(url.searchParams.get('page'))) || 1));
-  const perPage = 30;
-  const leadLink = (destination) => planningEscape('/planning/leads/?' + new URLSearchParams({ page: destination, ...(Object.hasOwn(planningStages, stage) ? { stage } : {}) }));
-  const { rows, total } = await planningRead(env, send, jwt, {
-    select: planningFields, order: 'updated_at.desc,id.asc', limit: perPage, offset: (page - 1) * perPage,
-    ...(Object.hasOwn(planningStages, stage) ? { stage: 'eq.' + stage } : {})
-  });
-  const listing = rows.map((lead) => `<tr><td><a class="lead-title" href="/planning/leads/${planningEscape(lead.id)}/">${planningEscape(lead.title)}</a><small>${planningEscape(lead.property_address || lead.market || 'Property details pending')}</small></td><td><span class="tag stage-${planningEscape(lead.stage)}">${planningEscape(planningStages[lead.stage])}</span></td><td>${planningEscape(lead.contact_name || '—')}</td><td>${planningEscape(planningDay(lead.follow_up_on) || '—')}</td><td>${planningEscape(lead.source)}</td></tr>`).join('');
-  const result = rows.length ? `<div class="table-wrap"><table><thead><tr><th>Lead / property</th><th>Stage</th><th>Contact</th><th>Follow-up</th><th>Source</th></tr></thead><tbody>${listing}</tbody></table></div>`
-    : '<div class="empty"><strong>No leads in this view.</strong><p>Deal entries saved by Dot in Supabase will appear here.</p></div>';
-  const pagination = `<div class="pagination"><span>${planningNumber(total)} leads</span><div>${page > 1 ? `<a href="${leadLink(page - 1)}">← Previous</a>` : ''}${page * perPage < total ? `<a href="${leadLink(page + 1)}">Next →</a>` : ''}</div></div>`;
-  return planningShell('leads', 'Leads', 'Review your opportunities and keep the next step current.', `<section class="panel leads"><form class="filters" action="/planning/leads/"><label for="stage-filter">Filter by stage</label><select id="stage-filter" name="stage">${planningStageOptions(stage, 'All stages')}</select><button class="action" type="submit">Apply filter</button></form>${result}${pagination}</section>`);
 }
 
 async function planningLead(id, url, jwt, env, send) {
@@ -765,83 +773,134 @@ export async function handleFacebookLeadWebhook(request, env, send = fetch, ctx)
   return reply(503, { error: 'Lead could not be saved. Retry later.' });
 }
 
-function facebookFilters(url) {
-  const requested = url.searchParams.get('status') || 'new';
-  const status = Object.hasOwn(facebookStatuses, requested) ? requested : 'all';
-  const temperature = url.searchParams.get('temperature') || '';
-  const grade = url.searchParams.get('grade') || '';
-  const group = facebookText(url.searchParams.get('group'), 160);
+function planningQueueFilters(params, legacy = false) {
+  const allowed = (options, value, fallback = '') => Object.hasOwn(options, value) ? value : fallback;
+  const source = legacy ? 'facebook' : allowed(planningSourceLabels, params.get('source'));
+  const stages = { open: 'Open stages', all: 'All stages', ...planningPipelineStages };
+  const requestedStage = legacy ? params.get('status') || 'new' : params.get('stage');
+  const stage = allowed(stages, requestedStage, legacy ? 'all' : 'open');
+  const focus = allowed(planningQueueFocus, params.get('focus'));
+  const page = Math.min(10000, Math.max(1, Math.floor(Number(params.get('page'))) || 1));
   return {
-    status, group,
-    temperature: Object.hasOwn(facebookTemperatures, temperature) ? temperature : '',
-    grade: Object.hasOwn(facebookGrades, grade) ? grade : ''
+    source, stage, focus, page,
+    temperature: source === 'dot' ? '' : allowed(facebookTemperatures, params.get('temperature')),
+    grade: source === 'dot' ? '' : allowed(facebookGrades, params.get('grade')),
+    group: source === 'dot' ? '' : facebookText(params.get('group'), 160)
   };
 }
 
-function facebookNav(active) {
-  return `<nav class="facebook-nav" aria-label="Facebook workspace">
-    <a href="${facebookQueuePath}"${active === 'queue' ? ' aria-current="page"' : ''}>Lead queue</a>
-    <a href="${facebookQueuePath}monitor/"${active === 'monitor' ? ' aria-current="page"' : ''}>Groups &amp; scan health</a>
-    <a class="facebook-export" href="${facebookQueuePath}export.csv" download>Export all leads ↓</a>
+const planningQueueFocus = { '': 'All leads', due: 'Follow-ups due', priority: 'Priority grades A–B', offers: 'Offers and contracts' };
+const planningExportPath = planningQueuePath + 'facebook.csv';
+const planningFacebookDetailPath = planningQueuePath + 'facebook/';
+
+function planningQueueTools(onMonitor = false) {
+  return `<nav class="queue-tools" aria-label="Lead tools">
+    ${onMonitor ? '<a href="' + planningQueuePath + '">← All leads</a>' : '<a href="' + planningMonitorPath + '">Groups &amp; scan health →</a>'}
+    <a href="${planningExportPath}" download>Export Facebook CSV ↓</a>
   </nav>`;
 }
 
-async function planningFacebook(url, jwt, env, send) {
-  const filters = facebookFilters(url);
-  const { status, temperature, grade, group } = filters;
-  const page = Math.min(10000, Math.max(1, Math.floor(Number(url.searchParams.get('page'))) || 1));
-  const limit = 20;
-  const groupFilter = group ? 'eq."' + group.replaceAll('\\', '\\\\').replaceAll('"', '\\"') + '"' : '';
-  const params = {
-    select: facebookFields, order: 'grade.asc,priority.desc,received_at.desc,id.desc', limit, offset: (page - 1) * limit,
-    ...(status !== 'all' ? { status: 'eq.' + status } : {}),
-    ...(temperature ? { temperature: 'eq.' + temperature } : {}),
-    ...(grade ? { grade: 'eq.' + grade } : {}),
-    ...(group ? { group_name: groupFilter } : {})
-  };
-  const response = await planningData(env, send, facebookLeadPath, { jwt, params, count: true });
-  const subtitle = 'Review, qualify and work seller leads from One Stop Social.';
-  const cards = response.ok ? await response.json() : null;
-  const nav = facebookNav('queue');
-  if (!cards) return planningShell('facebook', 'Facebook leads', subtitle, nav + '<div class="panel empty"><strong>Facebook leads are temporarily unavailable.</strong><p>Refresh in a moment to try again.</p></div>');
-  const total = planningCount(response);
+function planningFacebookCard(lead, env, { displayTitle, defaultOpen = false } = {}) {
+  return facebookLeadCard(lead, {
+    e: planningEscape, day: planningDay, permalink: facebookPermalink, queuePath: planningFacebookDetailPath,
+    aiEnabled: Boolean(env.FACEBOOK_ENRICHMENT_OPENAI_API_KEY), displayTitle, defaultOpen,
+    drafts: facebookDrafts([lead.post_text, lead.comment_text].filter(Boolean).join('\n'), lead.temperature)
+  });
+}
+
+function planningDotCard(lead) {
   const e = planningEscape;
-  const returnParams = new URLSearchParams({ ...filters, page }).toString();
-  const link = (destination) => e(facebookQueuePath + '?' + new URLSearchParams({ ...filters, page: destination }));
+  const context = ['Dot', lead.context].filter(Boolean).join(' · ');
+  const next = lead.follow_up_on ? 'Follow up ' + planningDay(lead.follow_up_on) : lead.next_action;
+  return `<article class="facebook-card planning-dot-card">
+    <a class="planning-dot-link" href="${e(planningQueueItemLink(lead))}">
+      <span class="facebook-grade dot-source-icon" aria-hidden="true">D</span>
+      <span class="facebook-card-main"><span class="facebook-context">${e(context)}</span>
+        <span class="facebook-card-title">${e(lead.title)}</span>
+        ${lead.synopsis ? '<span class="facebook-summary">' + e(lead.synopsis) + '</span>' : ''}
+        ${next ? '<span class="facebook-next">' + e(next) + '</span>' : ''}
+      </span>
+      <span class="facebook-card-tools"><span class="tag stage-${e(lead.stage)}">${e(planningPipelineStages[lead.stage])}</span><span class="facebook-flip-label">Details →</span></span>
+    </a></article>`;
+}
+
+async function planningLeads(url, jwt, env, send) {
+  const filters = planningQueueFilters(url.searchParams);
+  const { source, stage, focus, page, temperature, grade, group } = filters;
+  const limit = 30;
+  const params = {
+    select: planningQueueFields, limit, offset: (page - 1) * limit,
+    order: (focus === 'due' ? 'follow_up_on.asc,' : focus === 'priority' || source === 'facebook' ? 'grade.asc.nullslast,' : '') +
+      'activity_at.desc.nullslast,source.asc,id.asc'
+  };
+  const scope = [];
+  if (stage === 'open') scope.push('stage.' + planningOpenFilter);
+  else if (stage !== 'all') scope.push('stage.eq.' + stage);
+  if (focus === 'due') scope.push('stage.' + planningOpenFilter, 'follow_up_on.lte.' + planningToday());
+  if (focus === 'priority') scope.push('stage.' + planningOpenFilter, 'grade.in.(A,B)');
+  if (focus === 'offers') scope.push('stage.in.(offer,under_contract)');
+  if (scope.length) params.and = '(' + [...new Set(scope)].join(',') + ')';
+  if (source) params.source = 'eq.' + source;
+  if (temperature) params.temperature = 'eq.' + temperature;
+  if (grade) params.grade = 'eq.' + grade;
+  if (group) params.group_name = 'eq."' + group.replaceAll('\\', '\\\\').replaceAll('"', '\\"') + '"';
+  const e = planningEscape;
+  const subtitle = 'Review leads, work follow-ups and update deal stages.';
+  const shell = (content) => planningShell('leads', 'Leads', subtitle, planningQueueTools() + content, { facebook: true });
+  const response = await planningData(env, send, planningQueueData, { jwt, params, count: true });
+  if (!response.ok && response.status !== 416) return shell('<div class="panel empty" role="status"><strong>Leads are temporarily unavailable.</strong><p>Refresh in a moment to try again.</p></div>');
+  const total = planningCount(response);
+  if (page > 1 && total != null && total <= (page - 1) * limit) {
+    return planningRedirect(planningQueueLink({ ...filters, page: Math.max(1, Math.ceil(total / limit)) }));
+  }
+  const index = response.ok ? await response.json() : [];
+  const ids = index.filter((lead) => lead.source === 'facebook' && planningUuid.test(lead.id)).map((lead) => lead.id);
+  const facebook = ids.length ? await planningOptionalRows(env, send, facebookLeadPath, jwt, { select: facebookFields, id: 'in.(' + ids.join(',') + ')' }) : [];
+  const facebookById = new Map((facebook || []).map((lead) => [lead.id, lead]));
   const options = (values, selected) => facebookOptions(values, selected, e);
+  const link = (destination) => e(planningQueueLink({ ...filters, page: destination }));
   const gradeOptions = Object.fromEntries(Object.entries(facebookGrades).map(([value, label]) => [value, value + ' · ' + label]));
-  return planningShell('facebook', 'Facebook leads', subtitle, `${nav}
-    <section class="panel facebook-toolbar" aria-label="Facebook lead filters"><form class="filters" action="${facebookQueuePath}">
-      <label>Status<select name="status">${options({ ...facebookStatuses, all: 'All stages' }, status)}</select></label>
+  const stageOptions = { open: 'Open stages', all: 'All stages', ...planningPipelineStages };
+  const cards = index.map((row) => {
+    if (row.source === 'dot') return planningDotCard(row);
+    const lead = facebookById.get(row.id);
+    return lead ? planningFacebookCard(lead, env, { displayTitle: row.title }) : '';
+  }).join('');
+  return shell(`<section class="panel facebook-toolbar queue-toolbar" aria-label="Lead filters"><form class="filters" action="${planningQueuePath}">
+      <label>Source<select name="source">${options({ '': 'All sources', ...planningSourceLabels }, source)}</select></label>
+      <label>Stage<select name="stage">${options(stageOptions, stage)}</select></label>
+      <label>View<select name="focus">${options(planningQueueFocus, focus)}</select></label>
       <label>Grade<select name="grade">${options({ '': 'Any grade', ...gradeOptions }, grade)}</select></label>
       <label>Temperature<select name="temperature">${options({ '': 'Any temperature', ...facebookTemperatures }, temperature)}</select></label>
       ${group ? '<input type="hidden" name="group" value="' + e(group) + '">' : ''}
-      <button class="action" type="submit">Filter</button>
-    </form><span>${total == null ? 'Highest priority first' : planningNumber(total) + (total === 1 ? ' lead' : ' leads')}
-      ${group ? ' · ' + e(group) + ' <a href="' + facebookQueuePath + '?status=all">Clear group filter</a>' : ''}
-    </span></section>
-    ${url.searchParams.has('saved') ? '<p class="notice" role="status">Lead saved.</p>' : ''}
-    ${url.searchParams.get('ai') === 'pending' ? '<p class="notice" role="status">Enrichment is already saved or waiting to retry.</p>' : ''}
-    ${url.searchParams.get('ai') === 'failed' ? '<p class="notice" role="status">Enrichment is temporarily unavailable. Your lead was preserved.</p>' : ''}
-    ${url.searchParams.get('ai') === 'saved' ? '<p class="notice" role="status">AI summary saved.</p>' : ''}
-    <div class="facebook-queue">${cards.map((lead) => facebookLeadCard(lead, {
-      e, day: planningDay, permalink: facebookPermalink, returnParams, queuePath: facebookQueuePath,
-      aiEnabled: Boolean(env.FACEBOOK_ENRICHMENT_OPENAI_API_KEY),
-      drafts: facebookDrafts([lead.post_text, lead.comment_text].filter(Boolean).join('\n'), lead.temperature)
-    })).join('') || '<div class="panel empty"><strong>No Facebook leads in this view.</strong><p>New matches appear here when One Stop Social sends them.</p></div>'}</div>
-    <nav class="pagination" aria-label="Facebook lead pages"><div>${page > 1 ? `<a href="${link(page - 1)}">← Previous</a>` : ''}${page * limit < total ? `<a href="${link(page + 1)}">Next →</a>` : ''}</div></nav>`);
+      <button class="action" type="submit">Apply filters</button>
+    </form><div class="queue-filter-summary"><span>${total == null ? 'Lead results' : planningNumber(total) + (total === 1 ? ' lead' : ' leads')}${group ? ' · ' + e(group) : ''}</span>
+      ${source || stage !== 'open' || focus || temperature || grade || group ? '<a href="' + planningQueuePath + '">Reset filters</a>' : ''}
+    </div></section>
+    ${facebook === null ? '<p class="notice" role="status">Facebook card details are temporarily unavailable.</p>' : ''}
+    <div class="facebook-queue">${cards || '<div class="panel empty"><strong>' + (index.length ? 'Lead cards could not be loaded.' : 'No leads match this view.') + '</strong><p>' + (index.length ? 'Refresh in a moment to try again.' : 'Change the filters to see more leads.') + '</p></div>'}</div>
+    ${page > 1 || (total == null ? index.length === limit : page * limit < total) ? `<nav class="pagination" aria-label="Lead pages"><span>Page ${page}</span><div>${page > 1 ? `<a href="${link(page - 1)}">← Previous</a>` : ''}${(total == null ? index.length === limit : page * limit < total) ? `<a href="${link(page + 1)}">Next →</a>` : ''}</div></nav>` : ''}`);
 }
 
-function facebookBack(id, form, flag, value) {
-  const filters = form.has('return')
-    ? facebookFilters(new URL('https://homebuyersco.com/?' + form.get('return')))
-    : { status: 'all' };
-  const query = new URLSearchParams({ ...filters, [flag]: value });
-  if (form.has('return')) {
-    const page = new URLSearchParams(form.get('return')).get('page');
-    if (/^[1-9]\d{0,4}$/.test(page ?? '')) query.set('page', page);
-  }
-  return planningRedirect(facebookQueuePath + '?' + query + '#facebook-' + id);
+function facebookBack(id, flag, value) {
+  return planningRedirect(planningFacebookDetailPath + id + '/?' + new URLSearchParams({ [flag]: value }));
+}
+
+async function planningFacebookDetail(id, url, jwt, env, send) {
+  const result = await planningData(env, send, facebookLeadPath, { jwt, params: { id: 'eq.' + id, select: facebookFields, limit: 1 } });
+  if (!result.ok) throw new Error('Facebook lead could not be loaded.');
+  const [lead] = await result.json();
+  if (!lead) return planningPage('Lead unavailable', '<main class="standalone"><h1>Lead unavailable</h1><a href="/planning/leads/">Back to leads</a></main>', { status: 404 });
+  const notices = {
+    pending: 'Enrichment is already saved or waiting to retry.',
+    failed: 'Enrichment is temporarily unavailable.',
+    saved: 'Lead enrichment saved.'
+  };
+  const ai = url.searchParams.get('ai');
+  const notice = url.searchParams.has('saved') ? 'Lead saved.' : Object.hasOwn(notices, ai) ? notices[ai] : '';
+  return planningShell('leads', 'Facebook lead', 'Review the contact, deal details and original post.', `<a class="back" href="${planningQueuePath}">← All leads</a>
+    ${notice ? '<p class="notice" role="status">' + notice + '</p>' : ''}
+    ${planningFacebookCard(lead, env, { defaultOpen: true })}`, { facebook: true });
 }
 
 async function planningSaveFacebookLead(id, form, jwt, env, send) {
@@ -852,21 +911,16 @@ async function planningSaveFacebookLead(id, form, jwt, env, send) {
     if (!response.ok) throw new Error('Facebook lead could not be loaded.');
     const [lead] = await response.json();
     if (!lead) return new Response(null, { status: 404, headers: planningHeaders() });
-    return facebookBack(id, form, 'ai', await facebookSaveEnrichment(id, lead, env, send));
+    return facebookBack(id, 'ai', await facebookSaveEnrichment(id, lead, env, send));
   }
   const edits = facebookLeadEdits(form);
-  if (!edits) return planningPage('Check the lead details', `<main class="standalone"><h1>Check the lead details</h1><p>Review the email, US phone number, Facebook profile, date and deal numbers.</p><a href="${facebookQueuePath}#facebook-${id}">Back to the lead</a></main>`, { status: 400 });
+  if (!edits) return planningPage('Check the lead details', `<main class="standalone"><h1>Check the lead details</h1><p>Review the email, US phone number, Facebook profile, date and deal numbers.</p><a href="${planningFacebookDetailPath}${id}/">Back to the lead</a></main>`, { status: 400 });
   const response = await planningData(env, send, facebookLeadPath, {
     jwt, method: 'PATCH', params: { id: 'eq.' + id, select: 'id' }, body: edits
   });
   if (!response.ok) throw new Error('Facebook lead changes could not be saved.');
   if (!(await response.json()).length) return new Response(null, { status: 404, headers: planningHeaders() });
-  if (form.has('return') && !['all', edits.status].includes(facebookFilters(new URL('https://homebuyersco.com/?' + form.get('return'))).status)) {
-    const query = new URLSearchParams(form.get('return'));
-    query.set('status', 'all');
-    form.set('return', query.toString());
-  }
-  return facebookBack(id, form, 'saved', '1');
+  return facebookBack(id, 'saved', '1');
 }
 
 async function planningFacebookExport(jwt, env, send) {
@@ -891,14 +945,7 @@ async function planningFacebookExport(jwt, env, send) {
 }
 
 async function planningFacebookMonitor(jwt, env, send) {
-  const read = async (path, params) => {
-    try {
-      const response = await planningData(env, send, path, { jwt, params });
-      return response.ok ? await response.json() : null;
-    } catch {
-      return null;
-    }
-  };
+  const read = (path, params) => planningOptionalRows(env, send, path, jwt, params);
   const [groups, scans, vm] = await Promise.all([
     read('/rest/v1/planning_facebook_group_performance', { select: '*', order: 'strong.desc,leads.desc,name.asc' }),
     read(facebookScanPath, { select: 'reported_at,matches,valid_leads,reporting_groups', order: 'reported_at.desc', limit: 15 }),
@@ -907,11 +954,18 @@ async function planningFacebookMonitor(jwt, env, send) {
   const host = env.FACEBOOK_VM_HOST;
   const vmLink = host && /^[a-z\d](?:[a-z\d.-]{0,251}[a-z\d])?$/i.test(host)
     ? 'rtsx://rdp%3a%2f%2f' + host + '?using=uri&action=connect' : '';
-  return planningShell('facebook', 'Groups & scan health', 'See where leads come from and when One Stop Social last delivered a scan.',
-    facebookNav('monitor') + facebookMonitorPage({
-      e: planningEscape, groups, scans, vm, vmLink, queuePath: facebookQueuePath,
-      stat: (label, value, hint, icon) => planningStat(label, value, hint, icon)
-    }));
+  return planningShell('leads', 'Groups & scan health', 'See which Facebook groups produce leads and when One Stop Social last delivered matches.',
+    planningQueueTools(true) + facebookMonitorPage({
+      e: planningEscape, groups, scans, vm, vmLink, queuePath: planningQueuePath,
+      stat: planningStat
+    }), { facebook: true });
+}
+
+function planningFacebookId(path) {
+  const prefix = path.startsWith(facebookQueuePath) ? facebookQueuePath : planningFacebookDetailPath;
+  if (!path.startsWith(prefix)) return null;
+  const id = path.slice(prefix.length, -1);
+  return planningUuid.test(id) ? id : null;
 }
 
 export async function handlePlanning(request, env, send = fetch) {
@@ -937,9 +991,10 @@ export async function handlePlanning(request, env, send = fetch) {
         const identity = await planningIdentity(request, send);
         return identity ? await planningSaveLead(id, form, identity, env, send) : planningRedirect(planningRoot);
       }
-      if (path === facebookQueuePath + id + '/' && planningUuid.test(id)) {
+      const facebookId = planningFacebookId(path);
+      if (facebookId) {
         const identity = await planningIdentity(request, send);
-        return identity ? await planningSaveFacebookLead(id, form, identity, env, send) : planningRedirect(planningRoot);
+        return identity ? await planningSaveFacebookLead(facebookId, form, identity, env, send) : planningRedirect(planningRoot);
       }
       return new Response(null, { status: 404, headers: planningHeaders() });
     }
@@ -950,11 +1005,18 @@ export async function handlePlanning(request, env, send = fetch) {
       ? planningLogin(url.searchParams.get('password') === 'set' ? 'Password saved. You can sign in now.' : '')
       : planningRedirect(planningRoot);
     if (path === planningRoot) return await planningOverview(identity, env, send);
-    if (path === '/planning/questions/') return await planningQuestions(url, identity, env, send);
+    if (path === '/planning/questions/') {
+      const queue = url.searchParams.get('status') === 'closed' ? '?queue=closed' : '';
+      return planningRedirect(planningInboxPath + queue);
+    }
     if (path === '/planning/leads/') return await planningLeads(url, identity, env, send);
-    if (path === facebookQueuePath) return await planningFacebook(url, identity, env, send);
-    if (path === facebookQueuePath + 'monitor/') return await planningFacebookMonitor(identity, env, send);
-    if (path === facebookQueuePath + 'export.csv/') return await planningFacebookExport(identity, env, send);
+    if (path === facebookQueuePath) return planningRedirect(planningQueueLink(planningQueueFilters(url.searchParams, true)));
+    if (path === facebookQueuePath + 'monitor/') return planningRedirect(planningMonitorPath);
+    if (path === planningMonitorPath) return await planningFacebookMonitor(identity, env, send);
+    if (path === facebookQueuePath + 'export.csv/' || path === planningExportPath + '/') return await planningFacebookExport(identity, env, send);
+    const facebookId = planningFacebookId(path);
+    if (facebookId && path.startsWith(facebookQueuePath)) return planningRedirect(planningFacebookDetailPath + facebookId + '/' + url.search);
+    if (facebookId) return await planningFacebookDetail(facebookId, url, identity, env, send);
     const id = path.split('/')[3];
     if (path === '/planning/leads/' + id + '/' && planningUuid.test(id)) return await planningLead(id, url, identity, env, send);
     return new Response(null, { status: 404, headers: planningHeaders() });
