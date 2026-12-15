@@ -288,7 +288,7 @@ test('One Stop Social can preflight and deliver signed JSON from its Chrome exte
   const preflight = (source) => new Request(endpoint, { method: 'OPTIONS', headers: {
     Origin: source, 'Access-Control-Request-Method': 'POST', 'Access-Control-Request-Headers': 'x-webhook-signature'
   } });
-  const noWrite = () => assert.fail('A rejected request or preflight attempted a write');
+  const noWrite = () => assert.fail('A request without real leads attempted a write');
   const allowed = await handleFacebookLeadWebhook(preflight(extension), {}, noWrite);
   assert.equal(allowed.status, 204);
   assert.equal(allowed.headers.get('Access-Control-Allow-Origin'), extension);
@@ -298,16 +298,23 @@ test('One Stop Social can preflight and deliver signed JSON from its Chrome exte
   assert.equal(denied.status, 405);
   assert.equal(denied.headers.get('Access-Control-Allow-Origin'), null);
 
-  const body = JSON.stringify({ event: 'scan_completed', leads: [{
+  const leads = [{
     url: 'https://www.facebook.com/groups/1000/posts/2222', text: 'Synthetic test lead'
-  }] });
-  const signature = createHmac('sha256', facebookSecret).update(body).digest('hex');
-  const deliver = (value) => new Request(endpoint, {
+  }];
+  const sign = (body) => createHmac('sha256', facebookSecret).update(body).digest('hex');
+  const deliver = (body, value = sign(body)) => new Request(endpoint, {
     method: 'POST', headers: { Origin: extension, 'X-Webhook-Signature': value }, body
   });
-  const invalid = await handleFacebookLeadWebhook(deliver('0'.repeat(64)), facebookEnv, noWrite);
+  const testEvent = JSON.stringify({ event: 'test', scan_id: 'test_1', leads });
+  const testDelivery = await handleFacebookLeadWebhook(deliver(testEvent), facebookEnv, noWrite);
+  assert.equal(testDelivery.status, 200);
+  assert.deepEqual(await testDelivery.json(), { accepted: true, received: 0 });
+  const invalid = await handleFacebookLeadWebhook(deliver(testEvent, '0'.repeat(64)), facebookEnv, noWrite);
   assert.equal(invalid.status, 401);
-  const accepted = await handleFacebookLeadWebhook(deliver(signature), facebookEnv, async (_url, options) => {
+  const unsupported = await handleFacebookLeadWebhook(deliver(JSON.stringify({ event: 'unknown', leads })), facebookEnv, noWrite);
+  assert.equal(unsupported.status, 400);
+  const scan = JSON.stringify({ event: 'scan_completed', leads });
+  const accepted = await handleFacebookLeadWebhook(deliver(scan), facebookEnv, async (_url, options) => {
     assert.equal(JSON.parse(options.body)[0].post_text, 'Synthetic test lead');
     return new Response(null, { status: 201 });
   });
