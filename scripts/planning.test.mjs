@@ -281,3 +281,37 @@ test('One Stop Social signed batches map vendor fields and reject tampering befo
   assert.equal(response.status, 200);
   assert.deepEqual(await response.json(), { accepted: true, received: 1, skipped: 1 });
 });
+
+test('One Stop Social can preflight and deliver signed JSON from its Chrome extension', async () => {
+  const extension = 'chrome-extension://nkjdoilemjalabebiilamikinbnkaddg';
+  const endpoint = origin + '/api/one-stop-social';
+  const preflight = (source) => new Request(endpoint, { method: 'OPTIONS', headers: {
+    Origin: source, 'Access-Control-Request-Method': 'POST', 'Access-Control-Request-Headers': 'x-webhook-signature'
+  } });
+  const noWrite = () => assert.fail('A rejected request or preflight attempted a write');
+  const allowed = await handleFacebookLeadWebhook(preflight(extension), {}, noWrite);
+  assert.equal(allowed.status, 204);
+  assert.equal(allowed.headers.get('Access-Control-Allow-Origin'), extension);
+  assert.equal(allowed.headers.get('Access-Control-Allow-Methods'), 'POST');
+  assert.match(allowed.headers.get('Access-Control-Allow-Headers'), /x-webhook-signature/i);
+  const denied = await handleFacebookLeadWebhook(preflight('https://example.invalid'), facebookEnv, noWrite);
+  assert.equal(denied.status, 405);
+  assert.equal(denied.headers.get('Access-Control-Allow-Origin'), null);
+
+  const body = JSON.stringify({ event: 'scan_completed', leads: [{
+    url: 'https://www.facebook.com/groups/1000/posts/2222', text: 'Synthetic test lead'
+  }] });
+  const signature = createHmac('sha256', facebookSecret).update(body).digest('hex');
+  const deliver = (value) => new Request(endpoint, {
+    method: 'POST', headers: { Origin: extension, 'X-Webhook-Signature': value }, body
+  });
+  const invalid = await handleFacebookLeadWebhook(deliver('0'.repeat(64)), facebookEnv, noWrite);
+  assert.equal(invalid.status, 401);
+  const accepted = await handleFacebookLeadWebhook(deliver(signature), facebookEnv, async (_url, options) => {
+    assert.equal(JSON.parse(options.body)[0].post_text, 'Synthetic test lead');
+    return new Response(null, { status: 201 });
+  });
+  assert.equal(accepted.status, 200);
+  assert.equal(accepted.headers.get('Access-Control-Allow-Origin'), extension);
+  assert.equal((await accepted.json()).received, 1);
+});
