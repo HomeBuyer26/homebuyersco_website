@@ -87,3 +87,81 @@
   .dashboard-list li { flex-wrap: wrap; }
   .queue-toolbar .filters { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); width: 100%; }
 }
+
+.lead-activity { padding-bottom: 1rem; }
+.activity-total { display: flex; align-items: baseline; gap: .55rem; margin: .4rem 0 .6rem; }
+.activity-total span { color: var(--muted); font-size: .86rem; }
+.activity-figure { margin: 0; }
+.activity-chart {
+  display: grid;
+  grid-template-columns: repeat(14, minmax(0, 1fr));
+  gap: 2px;
+  background: repeating-linear-gradient(to top, #e7eef4 0 1px, transparent 1px 1.625rem);
+  border-top: 1px solid #e7eef4;
+  border-bottom: 1px solid #e7eef4;
+}
+.activity-day { min-width: 0; }
+.activity-day-bars { display: flex; position: relative; justify-content: center; height: 6.5rem; }
+.activity-day-bars meter {
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  width: 6.5rem;
+  height: clamp(.36rem, 1.1vw, .62rem);
+  transform: rotate(-90deg);
+  transform-origin: left bottom;
+  border-radius: .27rem;
+}
+.activity-day-bars .activity-facebook { margin-left: -.09rem; }
+.activity-day-bars .activity-dot { margin-left: calc(.09rem + clamp(.36rem, 1.1vw, .62rem)); }
+.activity-day-bars meter::-webkit-meter-bar { background: transparent; }
+.activity-day-bars .activity-dot::-webkit-meter-optimum-value { background: #8261af; }
+.activity-day-bars .activity-dot::-moz-meter-bar { background: #8261af; }
+.activity-axis, .activity-legend { display: flex; gap: .5rem; color: var(--muted); font-size: .73rem; }
+.activity-axis { justify-content: space-between; margin-top: .3rem; }
+.activity-legend { gap: .8rem; margin-top: .55rem; }
+.activity-legend span { display: inline-flex; align-items: center; gap: .3rem; }
+.activity-legend span::before { content: ""; width: .55rem; height: .55rem; border-radius: .16rem; background: #3781a9; }
+.activity-legend .legend-dot::before { background: #8261af; }
+.activity-daily { margin-top: .45rem; }
+.activity-daily summary { width: fit-content; color: #125985; font-size: .76rem; font-weight: 740; cursor: pointer; }
+.activity-daily table { min-width: 0; }
+.activity-daily tbody th { text-transform: none; }
+.activity-daily th, .activity-daily td { padding: .35rem; }
+.activity-grades { display: grid; gap: .45rem; margin: .75rem 0 0; padding: 0; list-style: none; }
+.activity-grades li { display: grid; grid-template-columns: 1.8rem minmax(2rem, 1fr) 2rem; align-items: center; gap: .6rem; }
+.activity-grades strong { text-align: right; font-size: .81rem; }
+.activity-grade-name {
+  display: grid; place-items: center;
+  border-radius: .4rem;
+  background: #ece7f1;
+  color: #4f4064;
+  font-weight: 840;
+  font-size: .75rem;
+  min-height: 1.65rem;
+}
+.activity-grade-A .activity-grade-name { background: #d9f5e7; color: #145647; }
+.activity-grade-B .activity-grade-name { background: #dfeffb; color: #215a82; }
+.activity-grade-C .activity-grade-name { background: #f9eed6; color: #624716; }
+.activity-grade-F .activity-grade-name { background: #f7e3df; color: #853921; }
+.activity-grade-A meter::-webkit-meter-optimum-value { background: #3a8971; }
+.activity-grade-A meter::-moz-meter-bar { background: #3a8971; }
+.activity-grade-C meter::-webkit-meter-optimum-value { background: #b68537; }
+.activity-grade-C meter::-moz-meter-bar { background: #b68537; }
+.activity-grade-D meter::-webkit-meter-optimum-value,
+.activity-grade-E meter::-webkit-meter-optimum-value { background: #8261af; }
+.activity-grade-D meter::-moz-meter-bar, .activity-grade-E meter::-moz-meter-bar { background: #8261af; }
+.activity-grade-F meter::-webkit-meter-optimum-value { background: #a65b4b; }
+.activity-grade-F meter::-moz-meter-bar { background: #a65b4b; }
+
+.dashboard-youtube { grid-column: 1 / -1; }
+.youtube-views { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .7rem 1rem; }
+.youtube-views section { background: #f5f8fb; padding: .7rem; border-radius: .55rem; }
+.youtube-views section h3 { margin: 0 0 .45rem; }
+.youtube-counts { display: flex; gap: .8rem; flex-wrap: wrap; justify-content: space-between; }
+.youtube-counts dt { color: var(--muted); font-size: .75rem; }
+.youtube-counts dd { font-weight: 850; font-size: clamp(1rem, 2.1vw, 1.4rem); }
+.dashboard-youtube .youtube-terms { display: inline-block; margin: .55rem .8rem 0 0; font-size: .72rem; }
+@media (max-width: 43rem) {
+  .youtube-views { grid-template-columns: 1fr; }
+}
