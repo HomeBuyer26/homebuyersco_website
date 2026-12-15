@@ -637,6 +637,9 @@ export async function handleFacebookLeadWebhook(request, env, send = fetch) {
   }
 
   const native = signature != null;
+  if (native && input?.event === 'test') {
+    return reply(200, { accepted: true, received: 0 });
+  }
   if (native && (input?.event !== 'scan_completed' || !Array.isArray(input.leads))) {
     return reply(400, { error: 'A scan_completed event and leads array are required.' });
   }
