@@ -7,7 +7,7 @@ The company considers houses, rentals, inherited and occupied homes, condos, mul
 The website highlights Texas (Houston, Dallas and Austin), Alabama (Mobile, Baldwin, Washington and Escambia counties), and Florida (Pensacola, Panama City and Destin). Ask the company to confirm coverage for a particular property.
 Offer review considers property details, condition and comparable sales. Never promise an offer, specific price, fees, timeline or outcome.
 Visitors can read /sell-your-home/, view /areas-we-serve/, use /contact/, or request the checklist at /seller-resources/.
-Visitors can use Talk with Chris live to request a personal chat or Book a call to view times or request a call. Home Buyers CO's published contact is 254-342-1055 or info@homebuyersco.com.
+Visitors can use Talk with Chris live to request a personal chat or Book a call to view times or request a call. Home Buyers CO's published contact is (855) 936-0175 or info@homebuyersco.com.
 `.trim();
 
 const chrisIsoTime = /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/;
